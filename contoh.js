@@ -1,0 +1,78 @@
+/* LangkahKecil: data contoh untuk pertama kali dibuka. Semua nama fiktif.
+   Tanggal dihitung dari hari ini supaya contohnya selalu relevan. */
+(function () {
+  'use strict';
+  const LK = window.LK, T = LK.tgl;
+
+  LK.contoh = function () {
+    const S = LK.data.kosong(), h = T.hariIni(), W = LK.data.WARNA_LABEL;
+    S.contoh = true;
+    const isi = (kid, daftar) => {
+      const k = S.kelompok.find((x) => x.id === kid);
+      let n = 0;
+      const masuk = (d, induk, warna) => d.forEach(([id, nama, anak]) => {
+        const w = warna || W[n++ % W.length];
+        k.label.push({ id, induk, nama, warna: w });
+        if (anak) masuk(anak, id, w);
+      });
+      masuk(daftar, null, null);
+    };
+    isi('pic', [['raka', 'Raka Pratama'], ['sinta', 'Sinta Dewi'], ['bimo', 'Bimo Aji'], ['laras', 'Laras Putri'], ['dimas', 'Dimas Wijaya']]);
+    isi('departemen', [['mkt', 'Marketing', [['mkt-konten', 'Tim konten'], ['mkt-iklan', 'Tim iklan']]], ['ops', 'Operasional'], ['desain', 'Desain'], ['it', 'IT'], ['keu', 'Keuangan']]);
+    isi('divisi', [['retail', 'Retail'], ['online', 'Online']]);
+    isi('label', [
+      ['konten', 'Konten', [['medsos', 'Media sosial', [['reels', 'Reels'], ['carousel', 'Carousel']]], ['artikel', 'Artikel']]],
+      ['izin', 'Perizinan', [['pajak', 'Pajak'], ['usaha', 'Izin usaha']]],
+      ['vendor', 'Vendor'], ['web', 'Website', [['tampilan', 'Tampilan'], ['bayar', 'Pembayaran']]]
+    ]);
+    S.kelompok.push({ id: 'prioritas', nama: 'Prioritas', bawaan: false, banyak: false, diSticky: false, label: [] });
+    isi('prioritas', [['tinggi', 'Tinggi'], ['sedang', 'Sedang'], ['rendah', 'Rendah']]);
+    [['tinggi', '#b91c1c'], ['sedang', '#b45309'], ['rendah', '#0369a1']].forEach(([id, w]) => { S.kelompok[4].label.find((l) => l.id === id).warna = w; });
+    [['kuning', 'Persiapan'], ['biru', 'Digital'], ['pink', 'Promosi'], ['hijau', 'Operasional'], ['oranye', 'Anggaran']].forEach(([id, arti]) => { S.kertas.find((k) => k.id === id).arti = arti; });
+    S.status.find((s) => s.id === 'progress').batas = 4;
+
+    S.proyek.push(
+      { id: 'kedai', nama: 'Buka cabang kedai kopi', warna: '#b45309', ket: 'Dari sewa tempat sampai hari pembukaan.', target: T.teks(h + 34), arsip: false, dibuat: Date.now() },
+      { id: 'situs', nama: 'Website toko online', warna: '#0063cc', ket: 'Katalog, pembayaran, dan peluncuran.', target: T.teks(h + 41), arsip: false, dibuat: Date.now() }
+    );
+
+    let u = 0;
+    const t = (id, proyek, judul, kertas, status, a, b, label, lain) => {
+      const L = {};
+      for (const k in label) L[k] = [].concat(label[k]);
+      const { langkah, ...sisa } = lain || {};
+      S.task.push(Object.assign({
+        id, proyek, judul, kertas, status, urut: ++u, label: L, mulai: a == null ? null : T.teks(h + a), selesai: b == null ? null : T.teks(h + b), progres: 0,
+        langkah: (langkah || []).map(([teks, beres], i) => ({ id: id + '-' + i, teks, beres: !!beres })), tertahan: false, alasan: '', tonggak: false, menunggu: [], catatan: '',
+        dibuat: Date.now(), beresPada: status === 'done' ? Date.now() : null, riwayat: []
+      }, sisa));
+    };
+
+    t('k1', 'kedai', 'Survei lokasi dan tanda tangan sewa', 'kuning', 'done', -18, -10, { pic: 'raka', departemen: 'ops', divisi: 'retail', prioritas: 'tinggi' });
+    t('k2', 'kedai', 'Susun anggaran renovasi', 'oranye', 'done', -12, -7, { pic: 'dimas', departemen: 'keu', divisi: 'retail' });
+    t('k3', 'kedai', 'Urus izin usaha', 'kuning', 'progress', -9, -2, { pic: 'raka', departemen: 'ops', divisi: 'retail', label: ['usaha', 'pajak'], prioritas: 'tinggi' },
+      { tertahan: true, alasan: 'Menunggu surat domisili dari kelurahan', langkah: [['Kumpulkan dokumen', 1], ['Isi formulir', 1], ['Surat domisili'], ['Serahkan berkas']] });
+    t('k4', 'kedai', 'Renovasi interior', 'hijau', 'progress', -5, 11, { pic: ['bimo', 'raka'], departemen: 'ops', divisi: 'retail', label: 'vendor' },
+      { menunggu: ['k2'], catatan: 'Ukuran meja bar mengikuti denah terakhir. Kalau ada perubahan, kabari Raka dulu.\nDenah: https://example.com/denah-kedai\nWarna dinding: https://example.com/palet-dinding', langkah: [['Bongkar partisi lama', 1], ['Instalasi listrik', 1], ['Cat dinding'], ['Pasang meja bar'], ['Rapikan area kasir']] });
+    t('k5', 'kedai', 'Desain papan nama dan menu', 'kuning', 'review', -3, 2, { pic: 'laras', departemen: 'desain', divisi: 'retail' }, { progres: 80 });
+    t('k6', 'kedai', 'Rekrut barista', 'hijau', 'todo', 3, 14, { pic: 'sinta', departemen: 'ops', divisi: 'retail', prioritas: 'sedang' },
+      { langkah: [['Pasang lowongan'], ['Wawancara'], ['Tes seduh']] });
+    t('k7', 'kedai', 'Pesan mesin espresso', 'oranye', 'todo', 4, 9, { pic: 'dimas', departemen: 'keu', divisi: 'retail', label: 'vendor' });
+    t('k8', 'kedai', 'Latihan tim dan uji coba dapur', 'hijau', 'backlog', 12, 22, { pic: 'bimo', departemen: 'ops', divisi: 'retail' }, { menunggu: ['k4', 'k6'] });
+    t('k9', 'kedai', 'Video Reels jelang pembukaan', 'pink', 'todo', 8, 18, { pic: ['sinta', 'laras'], departemen: 'mkt-konten', divisi: 'retail', label: 'reels' });
+    t('k10', 'kedai', 'Hari pembukaan', 'koral', 'backlog', 30, 30, { pic: 'raka', departemen: 'ops', divisi: 'retail', prioritas: 'tinggi' }, { tonggak: true, menunggu: ['k8'] });
+    t('k11', 'kedai', 'Program kartu pelanggan', 'pink', 'backlog', null, null, { departemen: 'mkt', divisi: 'retail', prioritas: 'rendah' });
+
+    t('s1', 'situs', 'Petakan struktur katalog', 'kuning', 'done', -14, -9, { pic: 'sinta', departemen: 'it', divisi: 'online', label: 'web' });
+    t('s2', 'situs', 'Desain halaman produk', 'biru', 'done', -10, -4, { pic: 'laras', departemen: 'desain', divisi: 'online', label: 'tampilan' });
+    t('s3', 'situs', 'Bangun halaman katalog', 'biru', 'progress', -3, 8, { pic: 'dimas', departemen: 'it', divisi: 'online', label: 'tampilan', prioritas: 'tinggi' },
+      { menunggu: ['s2'], langkah: [['Daftar produk', 1], ['Saring kategori'], ['Halaman detail']] });
+    t('s4', 'situs', 'Foto 40 produk utama', 'pink', 'progress', -6, -1, { pic: 'laras', departemen: 'mkt-konten', divisi: 'online', label: 'konten' }, { progres: 65 });
+    t('s5', 'situs', 'Hubungkan pembayaran', 'biru', 'todo', 6, 16, { pic: 'dimas', departemen: 'it', divisi: 'online', label: 'bayar', prioritas: 'tinggi' }, { menunggu: ['s3'] });
+    t('s6', 'situs', 'Tulis 6 artikel pembuka', 'pink', 'todo', 5, 19, { pic: 'sinta', departemen: 'mkt-konten', divisi: 'online', label: 'artikel' }, { catatan: 'Tiap artikel 800 sampai 1.000 kata, bahasa santai.\nDaftar topik: https://example.com/topik-artikel' });
+    t('s7', 'situs', 'Siapkan iklan peluncuran', 'pink', 'backlog', 18, 30, { pic: 'sinta', departemen: 'mkt-iklan', divisi: 'online', label: 'medsos' });
+    t('s8', 'situs', 'Uji coba pesanan', 'biru', 'backlog', 17, 25, { pic: ['dimas', 'bimo'], departemen: 'it', divisi: 'online', label: 'web' }, { menunggu: ['s5'] });
+    t('s9', 'situs', 'Situs dibuka untuk umum', 'koral', 'backlog', 38, 38, { pic: 'dimas', departemen: 'it', divisi: 'online', prioritas: 'tinggi' }, { tonggak: true, menunggu: ['s8'] });
+    return S;
+  };
+})();
