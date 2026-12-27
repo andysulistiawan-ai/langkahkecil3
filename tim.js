@@ -7,7 +7,7 @@
   /* Dibuka langsung dari berkas, atau memakai ?contoh: tanpa login, data di browser saja. */
   N.aktif = adaKonfigurasi && location.protocol !== 'file:' && !contoh;
   N.modeContoh = adaKonfigurasi && contoh;
-  N.PERAN = { admin: ['Super Admin', 'Semua hal, termasuk mengurus akun'], anggota: ['Anggota', 'Menambah dan mengubah project, task, label, dan mind map'], pelihat: ['Hanya melihat', 'Membuka semua project dan mind map tanpa bisa mengubah'] };
+  N.PERAN = { admin: ['Super Admin', 'Semua hal, termasuk mengurus akun'], anggota: ['Anggota', 'Menambah dan mengubah project, task, mind map, dan catatan'], pelihat: ['Hanya melihat', 'Membuka semua project, mind map, dan catatan tanpa bisa mengubah'] };
   N.saya = null;
   N.admin = () => !!N.saya && N.saya.peran === 'admin';
 
@@ -92,7 +92,7 @@
 
   function halamanMasuk(kabar) {
     const nama = isian('username', { autocomplete: 'username', autofocus: true }), sandi = N.sandi('password', { autocomplete: 'current-password' });
-    luar(formulir('Masuk', kabar || 'Project, task, dan mind map tim Anda, sama di semua perangkat.', [bidang('Username atau email', nama), bidang('Kata sandi', sandi)], 'Masuk', async () => { wajib(nama, sandi.isian); await masukDengan(nama.value, sandi.isian.value); },
+    luar(formulir('Masuk', kabar || 'Project, mind map, dan catatan tim Anda, sama di semua perangkat.', [bidang('Username atau email', nama), bidang('Kata sandi', sandi)], 'Masuk', async () => { wajib(nama, sandi.isian); await masukDengan(nama.value, sandi.isian.value); },
       [h('p.masuk-ket.kecil', null, 'Lupa kata sandi atau belum punya akun? Hubungi Super Admin tim Anda.'), linkContoh()]));
     nama.focus();
   }
@@ -192,7 +192,7 @@
     const s = N.saya;
     setTimeout(N.tulisStatus, 0);
     return [h('p.sinkron', { id: 'sinkron' }), h('button.sisi-isi.sisi-akun', { type: 'button', 'aria-haspopup': 'menu', data: { jangkar: 'akun', fokus: 'akun' }, onClick: (e) => K.menu(e.currentTarget, [
-      { label: 'Ganti kata sandi', ikon: 'kunci', aksi: N.gantiSandi }, { label: N.admin() ? 'Akun dan tim' : 'Akun saya', ikon: 'orang', aksi: () => LK.app.pengaturan('tim') }, '-', { label: 'Keluar', ikon: 'keluar', aksi: N.keluar }
+      { label: 'Ganti kata sandi', ikon: 'kunci', aksi: N.gantiSandi }, { label: N.admin() ? 'Akun dan tim' : 'Akun saya', ikon: 'orang', aksi: () => LK.app.pengaturan('tim') }, LK.pasang.bisa() && { label: 'Pasang aplikasi', ikon: 'hp', aksi: LK.pasang.mulai }, '-', { label: 'Keluar', ikon: 'keluar', aksi: N.keluar }
     ]) }, h('b.avatar', null, LK.inisial(s.nama)), h('span', null, s.nama, h('small', null, N.PERAN[s.peran][0])), ikon('bawah', 16))];
   };
 

@@ -85,7 +85,12 @@
     kurang: 'M5 12h14',
     pas: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
     mindmap: 'M3.5 9.5h6v5h-6zM15 4h5.5v5H15zM15 15h5.5v5H15zM15 6.5c-3.5 0-2 5.5-5.5 5.5 3.5 0 2 5.5 5.5 5.5',
-    luar: 'M14 4.5h5.5V10M19.5 4.5L11 13M17.5 13.5v6h-13v-13h6'
+    luar: 'M14 4.5h5.5V10M19.5 4.5L11 13M17.5 13.5v6h-13v-13h6',
+    note: 'M5.5 3.5h9l4 4v13h-13zM14.5 3.5v4h4M8.5 12h7M8.5 16h5',
+    poin: 'M9.5 6H20M9.5 12H20M9.5 18H20M5 5.2a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zM5 11.2a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zM5 17.2a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z',
+    nomor: 'M10 6h10M10 12h10M10 18h10M3.8 4.6L5.4 3.8V9M3.6 15.2c.4-1.3 3-1.3 3 .3 0 1.2-3 2.3-3 4h3.2',
+    bagikan: 'M12 14.5V3.5M8 7l4-3.5L16 7M8 10.5H5.5v10h13v-10H16',
+    hp: 'M7 3h10v18H7zM11 18h2'
   };
   LK.ikon = function (nama, ukuran) {
     const s = LK.svg('svg', { viewBox: '0 0 24 24', width: ukuran || 18, height: ukuran || 18, class: 'ikon' + (nama === 'titik' ? ' tebal' : ''), 'aria-hidden': 'true' });
@@ -96,18 +101,21 @@
   LK.jalurIkon = (nama) => IKON[nama] || '';
 
   /* Link di dalam teks bebas. Hanya http/https yang diterima, jadi teks seperti "javascript:..." tidak pernah menjadi link. */
-  LK.tautan = function (teks) {
-    const hasil = [], ada = new Set();
-    for (const m of String(teks || '').matchAll(/https?:\/\/[^\s<>"'`]+|(?<![\w@.\/-])(?:www\.[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]*)/gi)) {
+  const POLA_LINK = /https?:\/\/[^\s<>"'`]+|(?<![\w@.\/-])(?:www\.[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]*|(?:[a-z0-9-]+\.)+(?:com|net|org|id|io|app|dev|ai|info|biz|shop|store|site|online|link)(?![\w@-]|\.\w))/gi;
+  /* Semua link beserta tempatnya di teks: dari huruf ke-a sampai sebelum huruf ke-z. */
+  LK.cariLink = function (teks) {
+    const hasil = [];
+    for (const m of String(teks || '').matchAll(POLA_LINK)) {
       let s = m[0].replace(/[.,;:!?…]+$/, '');
       while (s.endsWith(')') && s.split('(').length < s.split(')').length) s = s.slice(0, -1).replace(/[.,;:!?]+$/, '');
       let u; try { u = new URL(/^https?:/i.test(s) ? s : 'https://' + s); } catch (e) { continue; }
-      if (!/^https?:$/.test(u.protocol) || !u.hostname || ada.has(u.href)) continue;
-      ada.add(u.href); let jalur = u.pathname + u.search + u.hash; try { jalur = decodeURI(jalur); } catch (e) { /* biarkan apa adanya */ }
-      hasil.push({ url: u.href, situs: u.hostname.replace(/^www\./, ''), jalur: jalur === '/' ? '' : jalur });
+      if (!/^https?:$/.test(u.protocol) || !u.hostname) continue;
+      let jalur = u.pathname + u.search + u.hash; try { jalur = decodeURI(jalur); } catch (e) { /* biarkan apa adanya */ }
+      hasil.push({ a: m.index, z: m.index + s.length, url: u.href, situs: u.hostname.replace(/^www\./, ''), jalur: jalur === '/' ? '' : jalur });
     }
     return hasil;
   };
+  LK.tautan = (teks) => { const ada = new Set(); return LK.cariLink(teks).filter((l) => !ada.has(l.url) && ada.add(l.url)); };
 
   /* Satu link yang diketik pengguna. Hasilnya alamat lengkap, atau null bila bukan link web. */
   LK.linkSah = function (s) {

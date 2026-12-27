@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const LK = window.LK, B = (LK.baris = {});
-  const DAFTAR = ['proyek', 'status', 'kelompok', 'kertas', 'tampilan', 'mindmap']; /* urutannya disimpan di isian "no" */
+  const DAFTAR = ['proyek', 'status', 'kelompok', 'kertas', 'tampilan', 'mindmap', 'note']; /* urutannya disimpan di isian "no" */
   const kunci = (j, i) => j + '/' + i;
   const belah = (k) => { const n = k.indexOf('/'); return [k.slice(0, n), k.slice(n + 1)]; };
   const sama = (a, b) => a === b || (a == null && b == null) || (a != null && b != null && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
@@ -38,13 +38,20 @@
     return rapat ? ids.map((_, i) => i + 1) : hasil;
   }
 
+  /* Catatan: tiap paragraf menjadi bagian sendiri, jadi dua orang bisa menulis di catatan yang sama. */
+  function paragraf(x, d, r) {
+    delete d.isi;
+    const urut = nomori(x.isi.map((b) => b.id), (id) => (r && r['b:' + id] ? r['b:' + id][0] : null));
+    x.isi.forEach((b, i) => { d['b:' + b.id] = [urut[i], b.j, tiru(b.t)]; });
+  }
+
   /* lama: peta sebelumnya, sumber nomor urut. */
   B.pecah = function (S, lama) {
     const p = new Map(), no = (j) => (id) => { const r = lama && lama.get(kunci(j, id)); return r ? r.no : null; };
     p.set('meta/meta', { contoh: !!S.contoh });
     DAFTAR.forEach((j) => {
       const urut = nomori(S[j].map((x) => x.id), no(j));
-      S[j].forEach((x, i) => { const d = { no: urut[i] }; for (const f in x) if (f !== 'id' && f !== 'label') d[f] = tiru(x[f]); p.set(kunci(j, x.id), d); });
+      S[j].forEach((x, i) => { const d = { no: urut[i] }; for (const f in x) if (f !== 'id' && f !== 'label') d[f] = tiru(x[f]); if (j === 'note') paragraf(x, d, lama && lama.get(kunci(j, x.id))); p.set(kunci(j, x.id), d); });
     });
     S.kelompok.forEach((k) => {
       const urut = nomori(k.label.map((l) => l.id), no('label'));
@@ -73,6 +80,11 @@
       if (j === 'meta') S.contoh = !!d.contoh;
       else if (j === 'label') label.push(Object.assign({ id }, d));
       else if (j === 'ide') S.ide.push(Object.assign({ id }, d));
+      else if (j === 'note') {
+        const n = { id, isi: [] };
+        for (const f in d) if (!f.startsWith('b:')) n[f] = tiru(d[f]); else if (Array.isArray(d[f])) n.isi.push({ id: f.slice(2), no: d[f][0], j: d[f][1], t: tiru(d[f][2]) });
+        urutkan(n.isi); S.note.push(n);
+      }
       else if (j === 'task') {
         const t = { id, label: {}, langkah: [], menunggu: [], riwayat: [] };
         for (const f in d) {

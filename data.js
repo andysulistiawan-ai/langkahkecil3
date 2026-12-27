@@ -39,8 +39,20 @@
     task: [],
     tampilan: [],
     mindmap: [],
-    ide: []
+    ide: [],
+    note: []
   });
+
+  /* ---------- Potongan teks catatan ---------- */
+  D.JENIS_BLOK = ['p', 'ul', 'ol']; /* paragraf, poin, bernomor */
+  D.potong = (t) => (typeof t === 'string' ? [[t, 0]] : Array.isArray(t) ? t.map((x) => (typeof x === 'string' ? [x, 0] : Array.isArray(x) && typeof x[0] === 'string' ? [x[0], x[1] & 15] : ['', 0])) : []);
+  /* Kebalikannya, dalam bentuk paling ringkas: potongan bergaya sama digabung, teks tanpa gaya disimpan sebagai teks biasa. */
+  D.padat = function (potongan) {
+    const p = [];
+    potongan.forEach(([t, g]) => { t = t.replace(/\r/g, ''); if (!t) return; const a = p[p.length - 1]; if (a && a[1] === g) a[0] += t; else p.push([t, g]); });
+    return !p.length ? '' : p.length === 1 && !p[0][1] ? p[0][0] : p.map((x) => (x[1] ? x : x[0]));
+  };
+  D.teksBlok = (t) => D.potong(t).map((x) => x[0]).join('');
 
   /* ---------- Merapikan data yang dimuat ----------
      Dipakai untuk data lama dan berkas cadangan: isian yang tidak dikenal
@@ -117,7 +129,11 @@
       for (let y = x; y && !aman.has(y.id); y = perIde.get(y.induk)) { if (jejak.has(y.id)) { y.induk = null; break; } jejak.add(y.id); }
       jejak.forEach((i) => aman.add(i));
     });
-    return { versi: 1, contoh: !!m.contoh, proyek, status, kelompok, kertas, task, tampilan, mindmap, ide };
+    const note = daftar(m.note).filter(unik()).map((x) => ({
+      id: x.id, judul: teks(x.judul).replace(/\s+/g, ' ').trim().slice(0, 200), dibuat: +x.dibuat || Date.now(),
+      isi: daftar(x.isi).filter(unik()).map((p) => ({ id: p.id, j: D.JENIS_BLOK.includes(p.j) ? p.j : 'p', t: D.padat(D.potong(p.t)) }))
+    }));
+    return { versi: 1, contoh: !!m.contoh, proyek, status, kelompok, kertas, task, tampilan, mindmap, ide, note };
   };
 
   /* ---------- Muat dan simpan ---------- */
@@ -199,7 +215,7 @@
     const ubahan = B.beda(lama, peta), balik = B.beda(peta, lama);
     if (ubahan.length) {
       if (o.gabung && o.gabung === gabungAkhir && kini - gabungWaktu < 2500 && mundur.length) mundur.push(B.gabung(balik, mundur.pop()));
-      else { mundur.push(balik); if (mundur.length > 40) mundur.shift(); }
+      else { mundur.push(balik); if (mundur.length > 100) mundur.shift(); }
       gabungAkhir = o.gabung || null; gabungWaktu = kini; maju.length = 0;
     }
     indeks(); if (ubahan.length) kirim(ubahan); siar(o);
@@ -218,13 +234,17 @@
   D.ulang = () => pindah(maju, mundur);
   D.bisaUrung = () => mundur.length > 0;
   D.bisaUlang = () => maju.length > 0;
+  /* Apakah langkah berikutnya hanya mengubah isi satu baris ini? Dipakai Notes, supaya Ctrl+Z di sana tidak membatalkan pekerjaan di halaman lain. */
+  const hanya = (dari, j, i) => dari.length > 0 && dari[dari.length - 1].every((u) => u.j === j && u.i === i && !u.h && !u.b);
+  D.urungKena = (j, i) => hanya(mundur, j, i);
+  D.ulangKena = (j, i) => hanya(maju, j, i);
   D.ganti = (baru) => D.ubah(() => { D.S = baru; });
 
   /* ---------- Indeks ---------- */
   let ix = {};
   function indeks() {
     const S = D.S;
-    ix = { task: new Map(S.task.map((t) => [t.id, t])), proyek: new Map(S.proyek.map((p) => [p.id, p])), status: new Map(S.status.map((s) => [s.id, s])), kertas: new Map(S.kertas.map((k) => [k.id, k])), kelompok: new Map(S.kelompok.map((k) => [k.id, k])), label: new Map(), pohon: new Map(), turunan: new Map(), mindmap: new Map(S.mindmap.map((x) => [x.id, x])), ide: new Map(S.ide.map((x) => [x.id, x])), cabang: new Map() };
+    ix = { task: new Map(S.task.map((t) => [t.id, t])), proyek: new Map(S.proyek.map((p) => [p.id, p])), status: new Map(S.status.map((s) => [s.id, s])), kertas: new Map(S.kertas.map((k) => [k.id, k])), kelompok: new Map(S.kelompok.map((k) => [k.id, k])), label: new Map(), pohon: new Map(), turunan: new Map(), mindmap: new Map(S.mindmap.map((x) => [x.id, x])), ide: new Map(S.ide.map((x) => [x.id, x])), cabang: new Map(), note: new Map(S.note.map((x) => [x.id, x])) };
     S.ide.forEach((x) => { const i = x.induk || x.mindmap; if (!ix.cabang.has(i)) ix.cabang.set(i, []); ix.cabang.get(i).push(x); });
     ix.cabang.forEach((c) => c.sort((a, b) => a.urut - b.urut || (a.id < b.id ? -1 : 1)));
     S.kelompok.forEach((k) => {
@@ -480,6 +500,15 @@
     return x.id;
   };
   D.hapusIde = (S, id) => { const buang = new Set(D.turunanIde(id).concat(id)); S.ide = S.ide.filter((x) => !buang.has(x.id)); };
+
+  /* ---------- Notes ----------
+     Isi catatan = daftar paragraf {id, j: jenis, t: teks}. t berupa teks biasa, atau daftar potongan [teks, gaya]
+     bila ada yang tebal (1), miring (2), bergaris bawah (4), atau dicoret (8). Tidak pernah berupa HTML. */
+  D.note = (id) => ix.note.get(id);
+  D.diNote = () => (D.ui.lokasi.startsWith('n:') ? D.note(D.ui.lokasi.slice(2)) || null : null);
+  D.namaNote = (n) => { if (n.judul) return n.judul; for (const b of n.isi) { const t = D.teksBlok(b.t).trim(); if (t) return t.replace(/\s+/g, ' ').slice(0, 80); } return 'Tanpa judul'; };
+  D.tambahNote = (S) => { const n = { id: LK.id(), judul: '', dibuat: Date.now(), isi: [] }; S.note.push(n); return n.id; };
+  D.hapusNote = (S, id) => { S.note = S.note.filter((x) => x.id !== id); };
 
   /* ---------- Ekspor tabel ---------- */
   D.csv = function (daftar) {
