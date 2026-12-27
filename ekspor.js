@@ -2,7 +2,8 @@
    Papan digambar ulang di kanvas, jadi hasilnya memuat seluruh isi papan,
    bukan hanya bagian yang terlihat di layar. Setelan otomatisnya A4 landscape
    untuk PNG maupun PDF; papan yang panjang dibagi ke beberapa halaman.
-   PDF ditulis langsung di sini (satu gambar per halaman) tanpa pustaka tambahan. */
+   PDF ditulis langsung di sini (satu gambar per halaman) tanpa pustaka tambahan.
+   Catatan diunduh sebagai PDF A4 tegak, dengan link yang bisa diklik. */
 (function () {
   'use strict';
   const LK = window.LK, D = LK.data, K = LK.k, T = LK.tgl, G = LK.gantt, h = LK.h, ikon = LK.ikon, W = LK.warna;
@@ -341,31 +342,122 @@
   }
   let p0 = { judul: '' };
 
-  /* PDF minimal: tiap halaman berisi satu gambar JPEG selebar kertas. */
-  async function tulisPdf(kanvasHalaman, K0, judul) {
+  /* PDF minimal: tiap halaman berisi satu gambar JPEG selebar kertas. Halaman digambar satu per satu supaya hemat memori.
+     lapis(i), bila ada: link yang bisa diklik dan teks tak terlihat di atas gambarnya, supaya isinya bisa dicari dan disalin.
+     Semua ukurannya poin, dihitung dari pojok kiri atas. */
+  async function tulisPdf(jml, ambil, K0, judul, lapis) {
     const enc = new TextEncoder(), potong = [], letak = []; let n = 0;
     const tulis = (v) => { const b = typeof v === 'string' ? enc.encode(v) : v; potong.push(b); n += b.length; };
     const objek = (i, isi, aliran) => { letak[i] = n; tulis(i + ' 0 obj\n' + isi + '\n'); if (aliran) { tulis('stream\n'); tulis(aliran); tulis('\nendstream\n'); } tulis('endobj\n'); };
     const hex = 'FEFF' + [...judul].flatMap((c) => c.split('')).map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase();
-    const w = K0.w.toFixed(2), t = K0.h.toFixed(2), jml = kanvasHalaman.length;
+    const w = K0.w.toFixed(2), t = K0.h.toFixed(2), hurufPdf = 4 + jml * 3, n2 = (v) => v.toFixed(2);
     tulis('%PDF-1.4\n'); tulis(new Uint8Array([37, 226, 227, 207, 211, 10]));
     objek(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    objek(2, '<< /Type /Pages /Count ' + jml + ' /Kids [' + kanvasHalaman.map((_, i) => 4 + i * 3 + ' 0 R').join(' ') + '] >>');
+    objek(2, '<< /Type /Pages /Count ' + jml + ' /Kids [' + Array.from({ length: jml }, (_, i) => 4 + i * 3 + ' 0 R').join(' ') + '] >>');
     objek(3, '<< /Title <' + hex + '> /Producer (LangkahKecil) >>');
     for (let i = 0; i < jml; i++) {
-      const c = kanvasHalaman[i], a = 4 + i * 3, blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93)), jpg = new Uint8Array(await blob.arrayBuffer()), isi = enc.encode('q ' + w + ' 0 0 ' + t + ' 0 0 cm /G Do Q');
-      objek(a, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + t + '] /Resources << /XObject << /G ' + (a + 2) + ' 0 R >> >> /Contents ' + (a + 1) + ' 0 R >>');
+      const c = ambil(i), a = 4 + i * 3, blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93)), jpg = new Uint8Array(await blob.arrayBuffer()), q = lapis ? lapis(i) : { teks: [], link: [] };
+      const tulisan = q.teks.map((x) => ({ x, s: winAnsi(x.s) })).filter((x) => x.s).map(({ x, s }) => '/H ' + n2(x.u) + ' Tf ' + n2(LK.jepit((x.w / (lebarTeks(x.s, x.u + 'px Arial, Helvetica, sans-serif') || 1)) * 100, 20, 400)) + ' Tz 1 0 0 1 ' + n2(x.x) + ' ' + n2(K0.h - x.y) + ' Tm (' + s + ') Tj').join('\n');
+      const isi = enc.encode('q ' + w + ' 0 0 ' + t + ' 0 0 cm /G Do Q' + (tulisan ? '\nBT 3 Tr\n' + tulisan + '\nET' : ''));
+      const link = q.link.map((l) => '<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [' + [l.x, K0.h - l.y - l.t, l.x + l.w, K0.h - l.y].map(n2).join(' ') + '] /A << /S /URI /URI (' + winAnsi(l.url) + ') >> >>').join(' ');
+      objek(a, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + t + '] /Resources << /XObject << /G ' + (a + 2) + ' 0 R >>' + (lapis ? ' /Font << /H ' + hurufPdf + ' 0 R >>' : '') + ' >> /Contents ' + (a + 1) + ' 0 R' + (link ? ' /Annots [' + link + ']' : '') + ' >>');
       objek(a + 1, '<< /Length ' + isi.length + ' >>', isi);
       objek(a + 2, '<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>', jpg);
+      c.width = c.height = 0;
     }
-    const xref = n, total = 4 + jml * 3;
+    if (lapis) objek(hurufPdf, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const xref = n, total = 4 + jml * 3 + (lapis ? 1 : 0);
     tulis('xref\n0 ' + total + '\n0000000000 65535 f \n' + Array.from({ length: total - 1 }, (_, i) => String(letak[i + 1]).padStart(10, '0') + ' 00000 n \n').join(''));
     tulis('trailer\n<< /Size ' + total + ' /Root 1 0 R /Info 3 0 R >>\nstartxref\n' + xref + '\n%%EOF');
     return new Blob(potong, { type: 'application/pdf' });
   }
 
+  /* Teks untuk PDF. Huruf di luar Latin (misalnya emoji) dilewati; di gambarnya tetap tampil. */
+  const LATIN = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+  const winAnsi = (s) => [...s].map((c) => { const k = c.codePointAt(0), i = LATIN.indexOf(c), n = i >= 0 ? 128 + i : k; return c === '☐' ? '[ ]' : c === '☑' ? '[x]' : (n < 32 || n > 255 || (i < 0 && n > 126 && n < 160)) ? '' : n > 126 ? '\\' + n.toString(8) : /[()\\]/.test(c) ? '\\' + c : c; }).join('');
+
+  /* ---------- Catatan: PDF A4 tegak ---------- */
+  const SURAT = { w: 595.28, h: 841.89, tepi: 56, bawah: 60 };
+  /* Memecah satu paragraf bergaya menjadi baris selebar maks. Hasil: baris berisi potongan {s, g, url, x, w}. */
+  function barisKaya(t, maks, huruf) {
+    const penuh = D.teksBlok(t), link = LK.cariLink(penuh), hasil = []; let kini = [], x = 0, pos = 0;
+    const satuan = []; /* potongan kecil: satu gaya, satu link, dengan letaknya di teks */
+    D.potong(t).forEach(([s, g]) => { while (s) { const l = link.find((y) => y.z > pos), di = l && pos >= l.a, n = l ? Math.min(s.length, (di ? l.z : l.a) - pos) : s.length; satuan.push({ a: pos, z: pos + n, g, url: di ? l.url : null }); pos += n; s = s.slice(n); } });
+    const iris = (a, z) => satuan.filter((q) => q.z > a && q.a < z).map((q) => ({ s: penuh.slice(Math.max(a, q.a), Math.min(z, q.z)).replace(/\t/g, '    '), g: q.g, url: q.url }));
+    const lebar = (p) => p.reduce((n, q) => n + lebarTeks(q.s, huruf(q.g)), 0), taruh = (p) => { p.forEach((q) => kini.push(q)); x += lebar(p); };
+    const ganti = () => {
+      while (kini.length && !kini[kini.length - 1].s.trim()) kini.pop();
+      const rapat = []; let n = 0; kini.forEach((q) => { const a = rapat[rapat.length - 1]; if (a && a.g === q.g && a.url === q.url) a.s += q.s; else rapat.push(Object.assign({}, q)); });
+      rapat.forEach((q) => { q.x = n; q.w = lebarTeks(q.s, huruf(q.g)); n += q.w; }); hasil.push(rapat); kini = []; x = 0;
+    };
+    for (const m of penuh.matchAll(/\n|[^\S\n]+|\S+/g)) {
+      const a = m.index, z = a + m[0].length;
+      if (m[0] === '\n') { ganti(); continue; }
+      const p = iris(a, z), w = lebar(p);
+      if (!m[0].trim()) { if (x + w > maks) x = maks + 1; else taruh(p); continue; }
+      if (x + w > maks && x) ganti();
+      if (w <= maks) { taruh(p); continue; }
+      p.forEach((q) => { let s = ''; for (const c of q.s) { if (x + lebarTeks(s + c, huruf(q.g)) > maks && (s || x)) { if (s) taruh([Object.assign({}, q, { s })]); ganti(); s = ''; } s += c; } if (s) taruh([Object.assign({}, q, { s })]); });
+    }
+    ganti(); return hasil;
+  }
+  function susunNote(n) {
+    const lebar = SURAT.w - SURAT.tepi * 2, nomor = D.nomorBlok(n.isi), semua = [], hal = [[]];
+    const huruf = (dasar, u, jenis) => (g) => (g & 2 ? 'italic ' : '') + (g & 1 ? 700 : dasar) + ' ' + u + 'px ' + jenis;
+    const tambah = (t, maks, o) => barisKaya(t, maks, o.huruf).forEach((isi, i) => semua.push(Object.assign({ isi }, o, i && { atas: 0, tanda: null })));
+    if (n.judul) tambah(n.judul, lebar, { huruf: huruf(700, 22, JUDUL), u: 22, tinggi: 28, atas: 0, x: 0, ikut: true });
+    n.isi.forEach((b, i) => {
+      const j = D.jenis(b.j), d = D.dalam(b.j), atas = !i && n.judul ? 10 : 0;
+      if (j === 'h') tambah(b.t, lebar, { huruf: huruf(700, 14.5, JUDUL), u: 14.5, tinggi: 20, atas: i ? 10 : atas, x: 0, ikut: true });
+      else { const x = j === 'p' ? 0 : 22 + d * 19; tambah(b.t, lebar - x, { huruf: huruf(400, 11, ISI), u: 11, tinggi: 17, atas, x, tanda: j === 'p' ? null : { j, d, s: nomor[i] }, beres: j === 'cx' }); }
+    });
+    let y = SURAT.tepi;
+    semua.forEach((b, i) => {
+      const k = hal[hal.length - 1], lanjut = semua[i + 1], perlu = b.atas + b.tinggi + (b.ikut && lanjut ? lanjut.atas + lanjut.tinggi : 0);
+      if (k.length && y + perlu > SURAT.h - SURAT.bawah) { hal.push([]); y = SURAT.tepi; }
+      const kiniHal = hal[hal.length - 1]; if (hal.length > 1 && !kiniHal.length && !b.isi.length && !b.tanda) return; /* baris kosong tidak membuka halaman baru */
+      y += kiniHal.length ? b.atas : 0; kiniHal.push(Object.assign({ y }, b)); y += b.tinggi;
+    });
+    if (hal.length > 1 && !hal[hal.length - 1].length) hal.pop();
+    return hal;
+  }
+  function gambarNote(baris, skala, kaki) {
+    const [c, x] = kanvas(SURAT.w, SURAT.h, skala), tulis = (s, a, b, huruf, warna, rata) => { x.font = huruf; x.fillStyle = warna; x.textAlign = rata || 'left'; x.textBaseline = 'alphabetic'; x.fillText(s, a, b); };
+    baris.forEach((b) => {
+      const kiri = SURAT.tepi + b.x, dasar = b.y + b.tinggi * 0.5 + b.u * 0.35, t = b.tanda;
+      if (t) {
+        const p = kiri - 22, tengah = b.y + b.tinggi / 2;
+        if (t.j === 'ul') { if (t.d === 1) { x.beginPath(); x.arc(p + 11, tengah, 1.9, 0, Math.PI * 2); x.strokeStyle = C.kini; x.lineWidth = 1; x.stroke(); } else if (t.d) kotak(x, p + 9, tengah - 2, 4, 4, 0.5, C.kini); else bulat(x, p + 11, tengah, 2.2, C.kini); }
+        else if (t.j === 'ol') tulis(t.s, kiri - 5, dasar, '600 11px ' + ISI, '#0054ae', 'right');
+        else { kotak(x, p + 4, tengah - 5.5, 11, 11, 2.5, b.beres ? C.kini : '#ffffff', b.beres ? C.kini : '#7489a3'); if (b.beres) { x.save(); x.translate(p + 4.6, tengah - 4.9); x.scale(9.8 / 24, 9.8 / 24); x.strokeStyle = '#ffffff'; x.lineWidth = 3.6; x.lineCap = x.lineJoin = 'round'; x.stroke(new Path2D(LK.jalurIkon('cek'))); x.restore(); } }
+      }
+      b.isi.forEach((q) => { if (q.g >> 4) kotak(x, kiri + q.x - 0.5, dasar - b.u * 0.98, q.w + 1, b.u * 1.3, 1, D.SOROT[(q.g >> 4) - 1][1]); });
+      b.isi.forEach((q) => {
+        const warna = q.url ? '#0059c9' : b.beres ? '#4f6280' : C.tinta, a = kiri + q.x; tulis(q.s, a, dasar, b.huruf(q.g), warna);
+        if (q.url || q.g & 4) garis(x, a, dasar + 1.9, a + q.w, dasar + 1.9, warna, 0.6); if (q.g & 8 || b.beres) garis(x, a, dasar - b.u * 0.29, a + q.w, dasar - b.u * 0.29, warna, 0.7);
+      });
+    });
+    if (kaki) teks(x, kaki, SURAT.w - SURAT.tepi, SURAT.h - 32, '500 8.5px ' + ISI, C.tinta2, 'right');
+    return c;
+  }
+  X.buatNote = async function (n) {
+    await muatHuruf(); const hal = susunNote(n), judul = D.namaNote(n), TANDA = { ul: '•', cl: '☐', cx: '☑' };
+    const lapis = (i) => { const q = { teks: [], link: [] }; hal[i].forEach((b) => {
+      const kiri = SURAT.tepi + b.x, y = b.y + b.tinggi * 0.5 + b.u * 0.35; if (b.tanda) q.teks.push({ s: TANDA[b.tanda.j] || b.tanda.s, x: kiri - 18, y, u: b.u, w: 10 });
+      b.isi.forEach((p) => { if (p.s.trim()) q.teks.push({ s: p.s, x: kiri + p.x, y, u: b.u, w: p.w }); if (p.url) q.link.push({ x: kiri + p.x, y: b.y, w: p.w, t: b.tinggi, url: p.url }); });
+    }); return q; };
+    const blob = await tulisPdf(hal.length, (i) => gambarNote(hal[i], 3.2, hal.length > 1 && pendekkan(judul, '500 8.5px ' + ISI, 360) + '  ·  Halaman ' + (i + 1) + ' dari ' + hal.length), SURAT, judul, lapis);
+    return { blob, halaman: hal.length };
+  };
+  X.note = async function (id) {
+    const n = D.note(id); if (!n) return;
+    try { const r = await X.buatNote(n), nama = namaAman(D.namaNote(n)) + '.pdf'; LK.unduh(nama, r.blob, 'application/pdf'); K.kabar(nama + ' diunduh.'); }
+    catch (e) { console.error(e); K.kabar('Gagal membuat PDF: ' + e.message, { lama: 7000 }); }
+  };
+  const namaAman = (s) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'LangkahKecil';
+
   const susun = (o, p, f) => ({ gantt: susunGantt, kanban: susunKanban, mindmap: susunMindmap }[o.view])(o, p, f || 1);
-  const muatHuruf = () => (document.fonts && document.fonts.load ? Promise.all(['700 28px Gabarito', '600 15px Gabarito', '500 13px "Hanken Grotesk"', '600 13px "Hanken Grotesk"', '700 12px "Hanken Grotesk"'].map((f) => document.fonts.load(f))).catch(() => {}) : Promise.resolve());
+  const muatHuruf = () => (document.fonts && document.fonts.load ? Promise.all(['700 28px Gabarito', '600 15px Gabarito', '500 13px "Hanken Grotesk"', '400 11px "Hanken Grotesk"', '600 13px "Hanken Grotesk"', '700 12px "Hanken Grotesk"'].map((f) => document.fonts.load(f))).catch(() => {}) : Promise.resolve());
 
   /* A3 300 dpi melewati batas kanvas di HP, jadi di sana cukup 200 dpi. */
   const dpiPng = (p) => (p.kertas === 'a3' && navigator.maxTouchPoints > 1 ? 200 : DPI);
@@ -384,7 +476,7 @@
     const kePngBlob = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
     if (p.kertas === 'papan') { const c = kePng(susun(o, p), 2), blob = await kePngBlob(c); return { berkas: [blob], blob, halaman: 1, lebar: c.width, tinggi: c.height }; }
     const { g, b } = siapkan(o, p);
-    if (p.format === 'pdf') { const k = p.kertas === 'a3' ? 2.6 : 3.4, blob = await tulisPdf(b.hal.map((_, i) => gambarHalaman(g, b, i, k)), b.K0, p.judul); return { berkas: [blob], blob, halaman: b.hal.length }; }
+    if (p.format === 'pdf') { const k = p.kertas === 'a3' ? 2.6 : 3.4, blob = await tulisPdf(b.hal.length, (i) => gambarHalaman(g, b, i, k), b.K0, p.judul); return { berkas: [blob], blob, halaman: b.hal.length }; }
     const berkas = [], dpi = dpiPng(p); let ukuran;
     for (let i = 0; i < b.hal.length; i++) { const c = gambarHalaman(g, b, i, dpi / 72); ukuran = [c.width, c.height]; berkas.push(await beriDpi(await kePngBlob(c), dpi)); }
     return { berkas, blob: berkas[0], halaman: berkas.length, lebar: ukuran[0], tinggi: ukuran[1] };
@@ -428,7 +520,7 @@
     };
     pilihan();
     let waktu = 0;
-    const namaBerkas = () => (p.judul.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'LangkahKecil') + ' - ' + JENIS[o.view] + ' ' + T.teks(T.hariIni());
+    const namaBerkas = () => namaAman(p.judul) + ' - ' + JENIS[o.view] + ' ' + T.teks(T.hariIni());
     const jalankan = async (fn) => { try { await fn(); } catch (e) { console.error(e); K.kabar('Gagal membuat berkas: ' + e.message, { lama: 7000 }); } };
     K.dialog('Simpan gambar atau PDF', [h('div.ekspor', null, h('div.ekspor-atur', null,
       h('div.bidang', null, h('span.label', null, 'Format'), ruas('Format', [['png', 'PNG'], ['pdf', 'PDF']], 'format')),

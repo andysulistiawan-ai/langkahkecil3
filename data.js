@@ -44,8 +44,15 @@
   });
 
   /* ---------- Potongan teks catatan ---------- */
-  D.JENIS_BLOK = ['p', 'ul', 'ol']; /* paragraf, poin, bernomor */
-  D.potong = (t) => (typeof t === 'string' ? [[t, 0]] : Array.isArray(t) ? t.map((x) => (typeof x === 'string' ? [x, 0] : Array.isArray(x) && typeof x[0] === 'string' ? [x[0], x[1] & 15] : ['', 0])) : []);
+  /* p paragraf, h judul bagian, ul poin, ol bernomor, cl checklist, cx checklist yang sudah dicentang.
+     Angka 1 atau 2 di belakangnya berarti sub-poin. */
+  D.JENIS_BLOK = ['p', 'h'].concat(...['ul', 'ol', 'cl', 'cx'].map((j) => [j, j + 1, j + 2]));
+  D.jenis = (j) => j.replace(/\d$/, '');
+  D.dalam = (j) => +(/\d$/.exec(j) || 0);
+  D.SOROT = [['Kuning', '#ffe873'], ['Hijau', '#c5f0ab'], ['Biru', '#cbe6ff'], ['Merah muda', '#ffd3e5']];
+  /* Gaya: 1 tebal, 2 miring, 4 garis bawah, 8 coret, ditambah 16 x nomor warna sorot. */
+  const gayaSah = (g) => (g & 15) | (((g >> 4) & 7) <= D.SOROT.length ? g & 112 : 0);
+  D.potong = (t) => (typeof t === 'string' ? [[t, 0]] : Array.isArray(t) ? t.map((x) => (typeof x === 'string' ? [x, 0] : Array.isArray(x) && typeof x[0] === 'string' ? [x[0], gayaSah(x[1])] : ['', 0])) : []);
   /* Kebalikannya, dalam bentuk paling ringkas: potongan bergaya sama digabung, teks tanpa gaya disimpan sebagai teks biasa. */
   D.padat = function (potongan) {
     const p = [];
@@ -53,6 +60,13 @@
     return !p.length ? '' : p.length === 1 && !p[0][1] ? p[0][0] : p.map((x) => (x[1] ? x : x[0]));
   };
   D.teksBlok = (t) => D.potong(t).map((x) => x[0]).join('');
+  /* Nomor tiap baris bernomor: 1. 2. 3., sub-poinnya a. b. c., di bawahnya lagi i. ii. iii. Sama dengan hitungan di gaya.css. */
+  const abjad = (n) => (n > 26 ? abjad(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(97 + ((n - 1) % 26));
+  const romawi = (n) => [[100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+  D.nomorBlok = function (isi) {
+    const n = [0, 0, 0];
+    return isi.map((b) => { const j = D.jenis(b.j), d = D.dalam(b.j); n.fill(0, j === 'ol' ? d + 1 : d); return j === 'ol' ? [String, abjad, romawi][d](++n[d]) + '.' : ''; });
+  };
 
   /* ---------- Merapikan data yang dimuat ----------
      Dipakai untuk data lama dan berkas cadangan: isian yang tidak dikenal

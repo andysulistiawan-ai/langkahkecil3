@@ -187,11 +187,12 @@
     const n = status.menunggu;
     s.className = 'sinkron' + (status.putus ? ' putus' : n ? ' jalan' : '');
     s.textContent = status.putus ? 'Offline' + (n ? ', ' + n + ' perubahan menunggu' : '') : n ? 'Menyimpan…' : D.boleh() ? 'Semua perubahan tersimpan' : 'Data terbaru';
+    s.title = s.textContent;
   };
   N.sisi = function () {
     const s = N.saya;
     setTimeout(N.tulisStatus, 0);
-    return [h('p.sinkron', { id: 'sinkron' }), h('button.sisi-isi.sisi-akun', { type: 'button', 'aria-haspopup': 'menu', data: { jangkar: 'akun', fokus: 'akun' }, onClick: (e) => K.menu(e.currentTarget, [
+    return [h('p.sinkron', { id: 'sinkron' }), h('button.sisi-isi.sisi-akun', { type: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Akun ' + s.nama, data: { jangkar: 'akun', fokus: 'akun' }, onClick: (e) => K.menu(e.currentTarget, [
       { label: 'Ganti kata sandi', ikon: 'kunci', aksi: N.gantiSandi }, { label: N.admin() ? 'Akun dan tim' : 'Akun saya', ikon: 'orang', aksi: () => LK.app.pengaturan('tim') }, LK.pasang.bisa() && { label: 'Pasang aplikasi', ikon: 'hp', aksi: LK.pasang.mulai }, '-', { label: 'Keluar', ikon: 'keluar', aksi: N.keluar }
     ]) }, h('b.avatar', null, LK.inisial(s.nama)), h('span', null, s.nama, h('small', null, N.PERAN[s.peran][0])), ikon('bawah', 16))];
   };

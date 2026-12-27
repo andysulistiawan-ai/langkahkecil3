@@ -59,6 +59,9 @@
     const kotak = jangkar.getBoundingClientRect();
     document.body.append(el);
     const taruh = () => {
+      if (o.samping) { /* di sebelah kanan jangkarnya, untuk panel kiri yang diciutkan */
+        el.style.maxHeight = innerHeight - 16 + 'px'; el.style.left = kotak.right + 14 + 'px'; el.style.top = LK.jepit(kotak.top, 8, Math.max(8, innerHeight - el.offsetHeight - 8)) + 'px'; return;
+      }
       const lebar = el.offsetWidth, tepi = 8, ruangBawah = innerHeight - kotak.bottom - 14, ruangAtas = kotak.top - 14;
       el.style.maxHeight = '';
       const tinggi = el.scrollHeight + 2, atas = tinggi > ruangBawah && ruangAtas > ruangBawah;

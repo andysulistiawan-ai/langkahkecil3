@@ -1,5 +1,5 @@
 /* LangkahKecil: Notes.
-   Isi catatan adalah deretan paragraf (div.nt-b) dengan jenis biasa, poin, atau bernomor. Yang disimpan hanya teks dan
+   Isi catatan adalah deretan paragraf (div.nt-b) dengan jenis biasa, judul, poin, bernomor, atau checklist (lihat D.JENIS_BLOK). Yang disimpan hanya teks dan
    gayanya (lihat D.potong), bukan HTML, jadi tempelan dari situs lain tidak bisa membawa skrip atau tampilan asing.
    Link tidak disimpan khusus: alamat web di dalam teks dikenali sendiri setiap kali paragrafnya digambar. */
 (function () {
@@ -8,15 +8,20 @@
   const Nt = (LK.note = {});
   const GAYA = { B: 1, STRONG: 1, I: 2, EM: 2, U: 4, INS: 4, S: 8, STRIKE: 8, DEL: 8 }, TAG = [[8, 's'], [4, 'u'], [2, 'i'], [1, 'b']];
   const BATAS = 150000; /* ukuran satu catatan; database menolak di atas 200.000 */
-  const ALAT = [['bold', 'Tebal', 'Ctrl+B', () => h('b', null, 'B')], ['italic', 'Miring', 'Ctrl+I', () => h('i', null, 'I')], ['underline', 'Garis bawah', 'Ctrl+U', () => h('u', null, 'U')], ['strikeThrough', 'Coret', 'Ctrl+Shift+X', () => h('s', null, 'S')],
-    ['ul', 'Poin', 'Ctrl+Shift+8', () => ikon('poin', 20)], ['ol', 'Bernomor', 'Ctrl+Shift+7', () => ikon('nomor', 20)]];
+  const ALAT = [
+    [['h', 'Judul bagian', 'Ctrl+Shift+1', () => h('span.nt-huruf-h', null, 'H')]],
+    [['bold', 'Tebal', 'Ctrl+B', () => h('b', null, 'B')], ['italic', 'Miring', 'Ctrl+I', () => h('i', null, 'I')], ['underline', 'Garis bawah', 'Ctrl+U', () => h('u', null, 'U')], ['strikeThrough', 'Coret', 'Ctrl+Shift+X', () => h('s', null, 'S')], ['sorot', 'Warna sorot', 'Ctrl+Shift+H', () => h('span.nt-huruf-a', null, 'A')]],
+    [['cl', 'Checklist', 'Ctrl+Shift+9', () => ikon('checklist', 21)], ['ul', 'Poin', 'Ctrl+Shift+8', () => ikon('poin', 20)], ['ol', 'Bernomor', 'Ctrl+Shift+7', () => ikon('nomor', 20)], ['naik', 'Naikkan satu tingkat', 'Shift+Tab', () => ikon('naikTingkat', 20)], ['masuk', 'Jadikan sub-poin', 'Tab', () => ikon('masuk', 20)]]
+  ];
+  const JENIS_ALAT = ['h', 'cl', 'ul', 'ol'];
 
   let kini = null, E = null;            /* catatan yang terbuka, dan elemennya */
   let dasar = [], kotor = false;        /* isi terakhir yang sama dengan data; ada ketikan yang belum masuk ke data */
   let judulKotor = false, nanti = 0, besar = 0;
   let merangkai = false, tunda = false; /* papan ketik HP sedang merangkai kata: tulisannya jangan digambar ulang */
   let langkah = 0, awalLangkah = 0, akhirKetik = 0, jenisKetik = '';
-  let pilihAkhir = null, jari = false;
+  let pilihAkhir = null, jari = false, sorotAkhir = 1;
+  let sorotNanti = null;                /* {id, n, w}: warna sorot untuk huruf berikutnya, dipilih tanpa teks terpilih */
   let tahu = new WeakMap();             /* paragraf → HTML dan isinya yang sudah diperiksa, supaya tidak dibaca berulang */
 
   const idBlok = () => Math.random().toString(36).slice(2, 9).padEnd(7, '0');
@@ -24,6 +29,20 @@
   const panjang = (t) => D.teksBlok(t).length;
   const belah = (t, n) => { const a = [], b = []; D.potong(t).forEach(([s, g]) => { if (n >= s.length) a.push([s, g]); else { if (n > 0) a.push([s.slice(0, n), g]); b.push([s.slice(Math.max(0, n)), g]); } n -= s.length; }); return [D.padat(a), D.padat(b)]; };
   const sambung = (...t) => D.padat([].concat(...t.map(D.potong)));
+  const daftar = (j) => !/^[ph]$/.test(j), daftarkah = (x) => !!x && daftar(x.dataset.j);
+  const dasarJenis = (j) => D.jenis(j).replace('cx', 'cl');
+  const bertingkat = (j, d) => D.jenis(j) + (d || '');
+
+  /* ---------- Warna sorot ---------- */
+  const uji = document.createElement('canvas').getContext('2d');
+  /* Warna latar dari mana pun → nomor sorot terdekat, atau 0 bila bukan warna stabilo (abu-abu, putih, gelap, tembus). */
+  function nomorSorot(warna) {
+    uji.fillStyle = '#000000'; uji.fillStyle = warna; const s = uji.fillStyle, pas = D.SOROT.findIndex((x) => x[1] === s); if (pas >= 0) return pas + 1;
+    if (s[0] !== '#') return 0; const [r, g, b] = [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), besarnya = Math.max(r, g, b), c = besarnya - Math.min(r, g, b);
+    if (besarnya < 200 || c < 40) return 0; const sudut = ((besarnya === r ? (g - b) / c : besarnya === g ? 2 + (b - r) / c : 4 + (r - g) / c) * 60 + 360) % 360;
+    return sudut < 20 || sudut >= 270 ? 4 : sudut < 75 ? 1 : sudut < 165 ? 2 : 3;
+  }
+  const denganSorot = (g, w) => (g & 15) | (w << 4);
 
   /* ---------- Paragraf: isi → layar ---------- */
   function simpulTeks(t, polos) {
@@ -32,6 +51,7 @@
       while (s) {
         const l = link.find((x) => x.z > pos), dalam = l && pos >= l.a, n = l ? Math.min(s.length, (dalam ? l.z : l.a) - pos) : s.length;
         let e = document.createTextNode(s.slice(0, n)); TAG.forEach(([b, tag]) => { if (g & b) e = h(tag, null, e); });
+        if (g >> 4) e = polos ? h('span', { style: { backgroundColor: D.SOROT[(g >> 4) - 1][1] } }, e) : h('mark', { data: { s: g >> 4 } }, e);
         if (!dalam) { simpul.push(e); al = null; }
         else { if (al !== l) { al = l; a = h('a', polos ? { href: l.url } : { href: l.url, target: '_blank', rel: 'noopener noreferrer', title: 'Buka ' + l.situs + l.jalur }); simpul.push(a); } a.append(e); }
         s = s.slice(n); pos += n;
@@ -45,7 +65,8 @@
 
   /* ---------- Paragraf: layar → isi ---------- */
   function gayaDari(e, g) {
-    g |= GAYA[e.nodeName] || 0; const s = e.style; if (!s) return g;
+    g |= GAYA[e.nodeName] || 0; if (e.nodeName === 'MARK') g = denganSorot(g, +e.dataset.s || 1); const s = e.style; if (!s) return g;
+    if (s.backgroundColor && !BLOK.test(e.nodeName)) g = denganSorot(g, nomorSorot(s.backgroundColor));
     if (s.fontWeight) g = /^(bold|bolder|[6-9]\d\d)$/.test(s.fontWeight) ? g | 1 : g & ~1;
     if (s.fontStyle) g = /italic|oblique/.test(s.fontStyle) ? g | 2 : g & ~2;
     const d = s.textDecorationLine || s.textDecoration || ''; if (d.includes('underline')) g |= 4; if (d.includes('line-through')) g |= 8;
@@ -65,7 +86,7 @@
   /* Bentuk yang boleh ada di layar: gaya, link yang tepat, dan satu <br> penutup. Selain itu paragrafnya digambar ulang. */
   function rapi(x, t) {
     const teks = D.teksBlok(t); /* <br> di dalam <b> pada baris kosong dibiarkan, supaya huruf berikutnya tetap tebal */
-    if ([...x.querySelectorAll('*')].some((e) => (e.nodeName === 'A' ? !e.href : e.nodeName === 'BR' ? e.nextSibling || (e.parentNode !== x && teks) : !GAYA[e.nodeName] || e.attributes.length))) return false;
+    if ([...x.querySelectorAll('*')].some((e) => (e.nodeName === 'A' ? !e.href : e.nodeName === 'BR' ? e.nextSibling || (e.parentNode !== x && teks) : e.nodeName === 'MARK' ? e.attributes.length !== 1 || !D.SOROT[e.dataset.s - 1] || e.parentNode.closest('mark') : !GAYA[e.nodeName] || e.attributes.length))) return false;
     const a = [...x.querySelectorAll('a')], l = LK.cariLink(teks);
     return a.length === l.length && l.every((y, i) => a[i].textContent === teks.slice(y.a, y.z) && a[i].href === y.url);
   }
@@ -75,10 +96,13 @@
     const ada = new Set(); let terakhir = null, bungkus = null;
     [...E.isi.childNodes].forEach((x) => {
       if (x.nodeType === 1 && x.nodeName === 'DIV' && x.dataset.id && !x.querySelector('div, p, ul, ol, li, h1, h2, h3, h4, table')) {
-        bungkus = null; if (ada.has(x.dataset.id)) x.dataset.id = idBlok(); ada.add(x.dataset.id);
+        bungkus = null;
+        /* Paragraf hasil Enter: belum dicentang, dan sesudah judul kembali biasa. */
+        if (ada.has(x.dataset.id)) { x.dataset.id = idBlok(); if (D.jenis(x.dataset.j) === 'cx') x.dataset.j = bertingkat('cl', D.dalam(x.dataset.j)); else if (x.dataset.j === 'h' && !panjang(bacaBlok(x))) x.dataset.j = 'p'; }
+        ada.add(x.dataset.id);
         if (!D.JENIS_BLOK.includes(x.dataset.j)) x.dataset.j = 'p'; x.className = 'nt-b'; return;
       }
-      if (x.nodeType === 1 && !GAYA[x.nodeName] && !/^(A|SPAN|FONT|BR)$/.test(x.nodeName)) {
+      if (x.nodeType === 1 && !GAYA[x.nodeName] && !/^(A|SPAN|FONT|BR|MARK)$/.test(x.nodeName)) {
         bungkus = null; const b = dariSimpul(x, x.dataset && x.dataset.j); if (!b.length) b.push({ j: 'p', t: '' });
         b.forEach((y) => { const n = blokBaru({ id: idBlok(), j: y.j || 'p', t: y.t }); ada.add(n.dataset.id); E.isi.insertBefore(n, x); terakhir = n; }); x.remove(); return;
       }
@@ -115,6 +139,12 @@
   }
   function taruh(p) { const a = titik(p.a), z = titik(p.z); if (a && z) getSelection().setBaseAndExtent(a[0], a[1], z[0], z[1]); }
   const urutan = (p) => { const c = [...E.isi.children], i = (y) => c.findIndex((x) => x.dataset.id === y.id), a = i(p.a), z = i(p.z); return a < z || (a === z && p.a.n <= p.z.n) ? [a, p.a.n, z, p.z.n] : [z, p.z.n, a, p.a.n]; };
+  /* Seperti urutan(), tetapi pilihan yang berakhir tepat di awal sebuah baris (klik tiga kali, Shift+panah bawah) tidak menyertakan baris itu. */
+  function terpilih(p) {
+    let [a, n, z, m] = urutan(p); const x = E.isi.children; if (z > a && !m) { z--; m = panjang(bacaBlok(x[z])); }
+    if ((a < z || n < m) && D.teksBlok(bacaBlok(x[z]))[m - 1] === '\n') m--;
+    return [a, n, z, m];
+  }
   /* Memastikan kursor ada di dalam catatan sebelum tombol alat bekerja. */
   function fokus() {
     const p = pilihan() || pilihAkhir; if (document.activeElement !== E.isi) E.isi.focus({ preventScroll: true });
@@ -161,7 +191,7 @@
   /* Sesudah browser mengubah isi editor: rapikan paragraf yang berubah, kenali link, lalu jadwalkan simpan. */
   function sesudah() {
     kotor = true; jadwalkan(); E.isi.classList.toggle('kosong', satuKosong()); if (merangkai) return;
-    tata(); let p = null, ubah = false;
+    tata(); sorotKetikan(); let p = null, ubah = false;
     [...E.isi.children].forEach((x) => {
       const ada = tahu.get(x), html = x.innerHTML; if (ada && ada.html === html) return;
       const t = bacaBlok(x); if (rapi(x, t)) { tahu.set(x, { html, t }); return; }
@@ -171,19 +201,100 @@
     E.isi.classList.toggle('kosong', satuKosong()); tandaiAlat();
   }
 
+  /* ---------- Judul dan daftar per baris ----------
+     Satu paragraf bisa berisi beberapa baris (Shift+Enter atau hasil tempel). Alatnya hanya mengenai baris yang tersentuh
+     kursor atau pilihan: baris itu dipisah jadi paragraf sendiri, baris lain tetap seperti semula. */
+  const barisKe = (t, n) => D.teksBlok(t).slice(0, n).split('\n').length - 1;
+  const perBaris = (t) => { const b = []; for (let i; (i = D.teksBlok(t).indexOf('\n')) >= 0;) { const [kiri, sisa] = belah(t, i); b.push(kiri); t = belah(sisa, 1)[1]; } return b.concat([t]); };
+  /* Di dalam sebuah poin, tandanya hanya ada di baris pertama. */
+  const jenisBaris = (j, k) => (k && daftar(j) ? 'p' : dasarJenis(j));
+  function jeniskan(nama) {
+    const p = pilihan(), [a, n, z, m] = terpilih(p), kena = [...E.isi.children].slice(a, z + 1).map((x, i) => { const t = bacaBlok(x); return { x, j: x.dataset.j, baris: perBaris(t), dari: i ? 0 : barisKe(t, n), sampai: a + i === z ? barisKe(t, m) : barisKe(t) }; });
+    const lepas = kena.every((y) => y.baris.every((_, k) => k < y.dari || k > y.sampai || jenisBaris(y.j, k) === nama)), letak = new Map();
+    const jadi = (j, k) => (lepas ? 'p' : nama === 'h' ? 'h' : jenisBaris(j, k) === nama ? j : bertingkat(nama, D.dalam(j)));
+    kena.forEach(({ x, j, baris, dari, sampai }) => {
+      const bagian = []; /* {j, isi: [nomor baris]} */
+      baris.forEach((_, k) => {
+        const akhir = bagian[bagian.length - 1];
+        if (k >= dari && k <= sampai) bagian.push({ j: jadi(j, k), isi: [k] });
+        else if (akhir && (k < dari || k > sampai + 1 || (daftar(j) && daftar(akhir.j)))) akhir.isi.push(k);
+        else bagian.push({ j: k > sampai && daftar(j) ? 'p' : j, isi: [k] });
+      });
+      let ujung = x;
+      bagian.forEach((b, i) => {
+        const t = sambung(...b.isi.flatMap((k, u) => (u ? ['\n', baris[k]] : [baris[k]])));
+        if (i) { const y = blokBaru({ id: idBlok(), j: b.j, t }); ujung.after(y); ujung = y; } else { x.dataset.j = b.j; if (bagian.length > 1) isiBlok(x, t); }
+        let geserN = 0; b.isi.forEach((k) => { letak.set(x.dataset.id + ':' + k, { id: ujung.dataset.id, n: geserN }); geserN += panjang(baris[k]) + 1; });
+      });
+    });
+    const pindah = (q) => { const y = kena.find((k) => k.x.dataset.id === q.id); if (!y) return q; let sisa = q.n, k = 0; while (k < y.baris.length - 1 && sisa > panjang(y.baris[k])) { sisa -= panjang(y.baris[k]) + 1; k++; } const l = letak.get(q.id + ':' + k); return { id: l.id, n: l.n + sisa }; };
+    taruh({ a: pindah(p.a), z: pindah(p.z) }); sesudah();
+  }
+
   /* ---------- Alat teks ---------- */
   function gayakan(nama) {
-    if (!E || !D.boleh()) return; fokus(); langkahBaru();
-    if (nama === 'ul' || nama === 'ol') {
-      const [a, , z] = urutan(pilihan()), x = [...E.isi.children].slice(a, z + 1), jadi = x.every((b) => b.dataset.j === nama) ? 'p' : nama;
-      x.forEach((b) => { b.dataset.j = jadi; }); sesudah();
-    } else { document.execCommand('styleWithCSS', false, false); document.execCommand(nama); sesudah(); }
+    if (!E || !D.boleh()) return;
+    if (nama === 'sorot') { palet(E.palet.hidden); return; } palet(false);
+    if (nama === 'masuk' || nama === 'naik') { fokus(); geser(nama === 'masuk' ? 1 : -1); return; }
+    fokus(); langkahBaru();
+    if (JENIS_ALAT.includes(nama)) jeniskan(nama);
+    else { document.execCommand('styleWithCSS', false, false); document.execCommand(nama); sesudah(); }
     /* Tanpa teks terpilih, gaya baru berlaku untuk huruf berikutnya, jadi belum ada yang perlu disimpan. */
     langkahBaru(); tandaiAlat();
   }
+
+  /* Warna sorot, w = nomor warna atau 0 untuk menghapus. */
+  function warnai(x, n, m, w) {
+    const [awal, akhir] = belah(bacaBlok(x), m), [kiri, tengah] = belah(awal, n);
+    if (panjang(tengah)) isiBlok(x, sambung(kiri, D.padat(D.potong(tengah).map(([s, g]) => [s, denganSorot(g, w)])), akhir));
+  }
+  function sorotkan(w) {
+    if (!E || !D.boleh()) return; const p = fokus(); palet(false); langkahBaru(); if (w) sorotAkhir = w;
+    if (ciut(p)) { sorotNanti = { id: p.a.id, n: p.a.n, w }; tandaiAlat(); return; }
+    const [a, n, z, m] = urutan(p); [...E.isi.children].slice(a, z + 1).forEach((x, i) => warnai(x, i ? 0 : n, a + i === z ? m : panjang(bacaBlok(x)), w));
+    taruh(p); sesudah(); langkahBaru(); tandaiAlat();
+  }
+  /* Huruf yang baru diketik memakai warna yang dipilih sebelumnya. */
+  function sorotKetikan() {
+    const s = sorotNanti, p = pilihan(); if (!s || !p || !ciut(p) || p.a.id !== s.id || p.a.n <= s.n) return;
+    sorotNanti = null; warnai(cari(s.id), s.n, p.a.n, s.w); taruh(p);
+  }
+  const sorotKini = () => { if (sorotNanti) return sorotNanti.w; const w = document.queryCommandValue('hiliteColor') || document.queryCommandValue('backColor'); uji.fillStyle = '#000000'; uji.fillStyle = w; return D.SOROT.findIndex((x) => x[1] === uji.fillStyle) + 1; };
+  function palet(buka) {
+    if (!E || E.palet.hidden === !buka) return; E.palet.hidden = !buka; const t = E.alat.get('sorot'); t.setAttribute('aria-expanded', String(buka)); if (!buka) return;
+    const kiniW = sorotKini(), b = E.bilah.getBoundingClientRect(), k = t.getBoundingClientRect(); [...E.palet.children].forEach((x) => x.setAttribute('aria-pressed', String(!!kiniW && +x.dataset.s === kiniW)));
+    E.palet.style.left = LK.jepit(k.left - b.left - 6, 6, Math.max(6, b.width - E.palet.offsetWidth - 6)) + 'px';
+  }
+
+  /* ---------- Sub-poin ----------
+     Poin yang digeser membawa sub-poin di bawahnya. Sebuah poin paling jauh satu tingkat di dalam poin sebelumnya. */
+  function rentangGeser(n) {
+    const p = pilihan(); if (!p) return null; const x = E.isi.children; let [a, , z] = terpilih(p); while (a <= z && !daftarkah(x[a])) a++; if (a > z) return null;
+    const d = (i) => D.dalam(x[i].dataset.j), batas = d(z); while (daftarkah(x[z]) && daftarkah(x[z + 1]) && d(z + 1) > batas) z++;
+    const isi = [...x].slice(a, z + 1).filter(daftarkah);
+    return (n > 0 ? d(a) < 2 && daftarkah(x[a - 1]) && d(a) <= d(a - 1) : isi.some((y) => D.dalam(y.dataset.j))) ? isi : null;
+  }
+  function geser(n) {
+    if (!D.boleh()) return false; const isi = rentangGeser(n); if (!isi) return false;
+    langkahBaru(); isi.forEach((x) => { x.dataset.j = bertingkat(x.dataset.j, LK.jepit(D.dalam(x.dataset.j) + n, 0, 2)); }); sesudah(); langkahBaru(); tandaiAlat(); return true;
+  }
+
+  /* ---------- Checklist ---------- */
+  function centang(x) {
+    if (!D.boleh()) return; langkahBaru(); const j = x.dataset.j; x.dataset.j = bertingkat(D.jenis(j) === 'cx' ? 'cl' : 'cx', D.dalam(j)); sesudah(); langkahBaru();
+  }
+  /* Kotak centang ada di jorokan sebelah kiri tulisannya. */
+  function kotakCentang(e) {
+    const x = D.boleh() && e.target.closest('.nt-b'); if (!x || dasarJenis(x.dataset.j) !== 'cl') return null;
+    const r = x.getBoundingClientRect(), tepi = r.left + parseFloat(getComputedStyle(x).paddingLeft); return e.clientX < tepi - 1 && e.clientX > tepi - 42 && e.clientY < r.top + 40 ? x : null;
+  }
+
   function tandaiAlat() {
-    if (!E) return; const p = pilihan(), b = p && cari(p.a.id);
-    E.alat.forEach((x, nama) => { let ya = false; if (b) ya = nama === 'ul' || nama === 'ol' ? b.dataset.j === nama : document.queryCommandState(nama); x.setAttribute('aria-pressed', String(ya)); });
+    if (!E) return; const p = pilihan(), b = p && cari(p.a.id), jenis = b && jenisBaris(b.dataset.j, barisKe(bacaBlok(b), p.a.n));
+    E.alat.forEach((x, nama) => {
+      if (nama === 'masuk' || nama === 'naik') { x.setAttribute('aria-disabled', String(!b || !rentangGeser(nama === 'masuk' ? 1 : -1))); return; }
+      x.setAttribute('aria-pressed', String(!!b && (JENIS_ALAT.includes(nama) ? jenis === nama : nama === 'sorot' ? !!sorotKini() : document.queryCommandState(nama))));
+    });
   }
 
   /* ---------- Urungkan dan ulangi di dalam catatan ---------- */
@@ -211,7 +322,9 @@
   /* Mengambil teks, gaya, poin, dan link dari HTML mana pun. Yang lain dibuang. */
   function dariSimpul(akar, jenis) {
     const hasil = []; let b = null, j = jenis || 'p';
-    const tutup = () => { if (!b) return; const p = b.p; if (!b.pre) { if (p.length) p[p.length - 1][0] = p[p.length - 1][0].trimEnd(); } const t = D.padat(p); if (t) { hasil.push({ j: b.j, t }); j = 'p'; } b = null; };
+    const tutup = () => { if (!b) return; const p = b.p; if (b.j === 'h') p.forEach((x) => { x[1] &= ~1; });
+      const m = /^ul/.test(b.j) && p[0] && /^\s*(?:(☐|\[ ?\])|☑|☒|\[[xX]\])\s+/.exec(p[0][0]); if (m) { b.j = bertingkat(m[1] ? 'cl' : 'cx', D.dalam(b.j)); p[0][0] = p[0][0].slice(m[0].length); }
+      if (!b.pre) { if (p.length) p[p.length - 1][0] = p[p.length - 1][0].trimEnd(); } const t = D.padat(p); if (t) { hasil.push({ j: b.j, t }); j = 'p'; } b = null; };
     const tulis = (s, g, pre) => {
       s = s.replace(/[\u200b\ufeff\r]/g, '');
       if (pre && s.includes('\n')) { s.split('\n').forEach((x, i) => { if (i) { if (b) tutup(); else hasil.push({ j: 'p', t: '' }); } if (x) tulis(x, g, true); }); return; }
@@ -223,17 +336,23 @@
       if (c.nodeType !== 1 || BUANG.test(c.nodeName)) return;
       if (c.nodeName === 'BR') { if (b && li) b.p.push(['\n', g]); else if (b) tutup(); else hasil.push({ j: 'p', t: '' }); return; }
       const gaya = (c.getAttribute('style') || ''), word = /mso-list:\s*l\d/i.test(gaya); if (/mso-list:\s*ignore/i.test(gaya) || /display:\s*none/i.test(gaya)) return;
-      let g2 = gayaDari(c, g); if (/^H[1-6]$/.test(c.nodeName)) g2 |= 1; if (a || c.nodeName === 'A') g2 &= ~4;
+      let g2 = gayaDari(c, g); const judul = /^H[1-6]$/.test(c.nodeName) && !li; if (a || c.nodeName === 'A') g2 &= ~4;
       const pre2 = c.style && c.style.whiteSpace ? /pre/.test(c.style.whiteSpace) : pre || c.nodeName === 'PRE', blok = BLOK.test(c.nodeName), n0 = hasil.length;
       if (blok) tutup();
-      if (c.nodeName === 'LI') j = c.parentNode && c.parentNode.nodeName === 'OL' ? 'ol' : 'ul';
-      if (word) { const tanda = [...c.querySelectorAll('span')].find((x) => /mso-list:\s*ignore/i.test(x.getAttribute('style') || '')); j = tanda && /[0-9a-z]+[.)]/i.test(tanda.textContent) ? 'ol' : 'ul'; }
+      if (judul) j = 'h'; if (c.nodeName === 'LI') j = jenisLi(c);
+      if (word) { const tanda = [...c.querySelectorAll('span')].find((x) => /mso-list:\s*ignore/i.test(x.getAttribute('style') || '')); j = bertingkat(tanda && /[0-9a-z]+[.)]/i.test(tanda.textContent) ? 'ol' : 'ul', Math.min(2, (/\blevel(\d)/i.exec(gaya) || [0, 1])[1] - 1)); }
       const mulai = b ? b.p.length : 0; telusur(c, g2, pre2, li || c.nodeName === 'LI', a || c.nodeName === 'A', dalam + 1);
       if (c.nodeName === 'A') alamat(c, mulai, g);
       if (/^T[DH]$/.test(c.nodeName) && c.nextElementSibling && b) b.p.push(['\t', g]);
       if (blok) { tutup(); if (n0 === hasil.length && /^(P|DIV)$/.test(c.nodeName) && c.textContent.includes('\u00a0')) hasil.push({ j: 'p', t: '' }); }
-      if (c.nodeName === 'LI' || word) j = 'p';
+      if (c.nodeName === 'LI' || word || judul) j = 'p';
     }); };
+    /* Poin, nomor, atau checklist, dan seberapa dalam ia bersarang. */
+    function jenisLi(c) {
+      let d = -1; for (let e = c.parentNode; e && e !== akar.parentNode; e = e.parentNode) if (/^[OU]L$/.test(e.nodeName)) d++;
+      const i = c.querySelector(':scope > input[type=checkbox], :scope > :is(p, label, div) > input[type=checkbox]'), cek = c.getAttribute('role') === 'checkbox' ? c.getAttribute('aria-checked') === 'true' : i ? i.hasAttribute('checked') : null;
+      return bertingkat(cek === null ? (c.parentNode && c.parentNode.nodeName === 'OL' ? 'ol' : 'ul') : cek ? 'cx' : 'cl', LK.jepit(d, 0, 2));
+    }
     /* “Klik di sini” yang menautkan ke suatu alamat: alamatnya ditulis di belakangnya, supaya tidak hilang. */
     function alamat(c, mulai, g) {
       const url = LK.linkSah(c.getAttribute('href')); if (!url || !/^https?:/i.test(c.getAttribute('href')) || !b) return;
@@ -246,23 +365,37 @@
   }
   const dariTeks = (s) => { const b = s.replace(/[\u200b\ufeff]/g, '').split(/\r\n?|\n/); while (b.length > 1 && !b[b.length - 1]) b.pop(); return b.join('') ? b.map((t) => ({ j: null, t })) : []; };
 
+  /* Menghapus teks terpilih lewat datanya, bukan lewat browser, supaya huruf besar dan tebal dari judul tidak terbawa ke baris lain.
+     baru = teks penggantinya, memakai gaya huruf pertama yang terpilih. */
+  function hapusPilihan(p, baru) {
+    const [a, n, z, m] = urutan(p), x = [...E.isi.children].slice(a, z + 1), awal = x[0], akhir = x[x.length - 1], [kiri, sisa] = belah(bacaBlok(awal), n), kanan = belah(bacaBlok(akhir), m)[1];
+    const tuju = x.length > 1 && !panjang(kiri) && panjang(kanan) ? akhir : awal, semua = x.length > 1 && x.length === E.isi.children.length && !panjang(kiri) && !panjang(kanan);
+    if (semua) tuju.dataset.j = 'p'; isiBlok(tuju, sambung(kiri, D.padat([[baru || '', (D.potong(sisa)[0] || [0, 0])[1]]]), kanan)); x.forEach((y) => { if (y !== tuju) y.remove(); });
+    const k = { id: tuju.dataset.id, n: n + (baru || '').length }; taruh({ a: k, z: k }); sesudah(); return pilihan() || fokus();
+  }
   function sisip(b) {
     if (besar + new TextEncoder().encode(JSON.stringify(b)).length + b.length * 30 > BATAS) { penuh(); return; }
     let p = fokus(); langkahBaru();
-    if (!ciut(p)) { document.execCommand('delete'); sesudah(); p = pilihan() || fokus(); }
-    const x = cari(p.a.id), jx = x.dataset.j, [kiri, kanan] = belah(bacaBlok(x), p.a.n), [awal, ...lain] = b, baru = [];
+    if (!ciut(p)) p = hapusPilihan(p);
+    const x = cari(p.a.id), jx = x.dataset.j, jLain = jx === 'h' ? 'p' : jx.replace('cx', 'cl'), [kiri, kanan] = belah(bacaBlok(x), p.a.n), [awal, ...lain] = b, baru = [];
     /* Paragraf pertama menyambung ke tempat kursor, kecuali yang ditempel berupa poin dan barisnya sudah berisi. */
     if (!panjang(kiri)) { x.dataset.j = awal.j && awal.j !== 'p' ? awal.j : jx; isiBlok(x, awal.t); }
     else if (!awal.j || awal.j === 'p') isiBlok(x, sambung(kiri, awal.t));
     else { isiBlok(x, kiri); lain.unshift(awal); }
-    let ujung = x; lain.forEach((y) => { const n = blokBaru({ id: idBlok(), j: y.j || jx, t: y.t }); ujung.after(n); ujung = n; baru.push(n); });
+    let ujung = x; lain.forEach((y) => { const n = blokBaru({ id: idBlok(), j: y.j || jLain, t: y.t }); ujung.after(n); ujung = n; baru.push(n); });
     const t = bacaBlok(ujung), n = panjang(t); if (panjang(kanan)) isiBlok(ujung, sambung(t, kanan));
     const k = { id: ujung.dataset.id, n }; taruh({ a: k, z: k }); sesudah(); langkahBaru(); tampakkan();
   }
   function sisipBaris() { /* Shift+Enter: baris baru di dalam poin atau paragraf yang sama */
-    let p = pilihan(); if (!p) return; if (!ciut(p)) { document.execCommand('delete'); sesudah(); p = pilihan(); }
+    let p = pilihan(); if (!p) return; if (!ciut(p)) p = hapusPilihan(p);
     const x = cari(p.a.id), [kiri, kanan] = belah(bacaBlok(x), p.a.n); isiBlok(x, sambung(kiri, '\n', kanan));
     const k = { id: p.a.id, n: p.a.n + 1 }; taruh({ a: k, z: k }); sesudah(); tampakkan();
+  }
+  /* Enter. Sesudah judul baris barunya paragraf biasa, dan sesudah checklist yang dicentang baris barunya belum dicentang. */
+  function pisah(x, n) {
+    const [kiri, kanan] = belah(bacaBlok(x), n), j = x.dataset.j, depan = !panjang(kiri), baru = blokBaru({ id: idBlok(), j: j !== 'h' ? j.replace('cx', 'cl') : depan || !panjang(kanan) ? 'p' : 'h', t: depan ? '' : kanan });
+    if (depan) x.before(baru); else { isiBlok(x, kiri); x.after(baru); }
+    const k = { id: (depan ? x : baru).dataset.id, n: 0 }; taruh({ a: k, z: k }); sesudah(); tampakkan();
   }
   const penuh = () => K.kabar('Catatan ini sudah sangat panjang. Lanjutkan di catatan baru.', { lama: 6000 });
 
@@ -270,22 +403,36 @@
     const p = pilihan(); if (!p || ciut(p)) return; e.preventDefault();
     const [a, n, z, m] = urutan(p), semua = baca(), ambil = semua.slice(a, z + 1).map((b, i) => { let t = b.t; if (i === z - a) t = belah(t, m)[0]; if (!i) t = belah(t, n)[1]; return { j: b.j, t }; });
     const w = h('div'), pre = { style: { whiteSpace: 'pre-wrap', margin: '0' } }, simpul = (t) => simpulTeks(t, true).flatMap((s) => (s.nodeType === 3 && s.data.includes('\n') ? s.data.split('\n').flatMap((x, i) => (i ? [h('br'), x] : [x])) : [s]));
-    let daftar = null, nomor = 0; for (let i = a; i > 0 && semua[i].j === 'ol' && semua[i - 1].j === 'ol'; i--) nomor++;
-    const teks = ambil.map((b) => { nomor = b.j === 'ol' ? nomor + 1 : 0; return (ambil.length < 2 || b.j === 'p' ? '' : b.j === 'ul' ? '• ' : nomor + '. ') + D.teksBlok(b.t); }).join('\n');
+    const nomor = D.nomorBlok(semua), KOTAK = { ul: '• ', cl: '☐ ', cx: '☑ ' };
+    const teks = ambil.map((b, i) => (ambil.length < 2 || !D.dalam(b.j) ? '' : '   '.repeat(D.dalam(b.j))) + (ambil.length < 2 || /^[ph]$/.test(b.j) ? '' : KOTAK[D.jenis(b.j)] || nomor[a + i] + ' ') + D.teksBlok(b.t)).join('\n');
     if (ambil.length < 2) w.append(h('span', { style: { whiteSpace: 'pre-wrap' } }, simpul(ambil[0].t)));
-    else ambil.forEach((b) => { if (b.j === 'p') { daftar = null; w.append(h('p', pre, simpul(b.t))); return; } if (!daftar || daftar.nodeName !== b.j.toUpperCase()) { daftar = h(b.j); w.append(daftar); } daftar.append(h('li', pre, simpul(b.t))); });
+    else {
+      let tumpuk = []; /* daftar yang sedang terbuka, dari yang terluar */
+      ambil.forEach((b) => {
+        const j = D.jenis(b.j), d = D.dalam(b.j), tag = j === 'ol' ? 'ol' : 'ul', ujung = () => tumpuk[tumpuk.length - 1];
+        if (j === 'p' || j === 'h') { tumpuk = []; w.append(h(j === 'h' ? 'h2' : 'p', pre, simpul(b.t))); return; }
+        while (ujung() && (ujung().d > d || (ujung().d === d && ujung().tag !== tag))) tumpuk.pop();
+        if (!ujung() || ujung().d < d) { const e = h(tag); (ujung() ? ujung().e.lastChild : w).append(e); tumpuk.push({ e, d, tag }); }
+        ujung().e.append(h('li', pre, /^c/.test(j) ? KOTAK[j] : null, simpul(b.t)));
+      });
+    }
     e.clipboardData.setData('text/html', w.innerHTML); e.clipboardData.setData('text/plain', teks);
-    if (e.type === 'cut' && D.boleh()) { langkahBaru(); document.execCommand('delete'); sesudah(); langkahBaru(); }
+    if (e.type === 'cut' && D.boleh()) { langkahBaru(); hapusPilihan(p); langkahBaru(); }
   }
 
   /* ---------- Editor ---------- */
   function bangun(wadah) {
-    const alat = new Map(ALAT.map(([id, nama, pintas, isi]) => [id, h('button.nt-aksi', { type: 'button', 'aria-label': nama, title: nama + ' (' + pintas + ')', 'aria-pressed': 'false', onMousedown: (e) => e.preventDefault(), onClick: () => gayakan(id) }, isi())]));
-    const t = [...alat.values()], bilah = h('div.nt-alat', { role: 'toolbar', 'aria-label': 'Gaya teks' }, h('div.nt-alat-isi', null, t.slice(0, 4), h('span.nt-pisah'), t.slice(4)));
+    const alat = new Map(ALAT.flat().map(([id, nama, pintas, isi]) => [id, h('button.nt-aksi', { type: 'button', 'aria-label': nama, title: nama + ' (' + pintas + ')', 'aria-pressed': 'false', onMousedown: (e) => e.preventDefault(), onClick: () => gayakan(id) }, isi())]));
+    ['naik', 'masuk'].forEach((x) => alat.get(x).removeAttribute('aria-pressed')); alat.get('sorot').setAttribute('aria-expanded', 'false');
+    const pal = h('div.nt-palet', { role: 'group', 'aria-label': 'Warna sorot', hidden: true, onMousedown: (e) => e.preventDefault() }, D.SOROT.map(([nama, warna], i) => h('button.nt-warna', { type: 'button', 'aria-label': 'Sorot ' + nama.toLowerCase(), title: nama, data: { s: i + 1 }, style: { '--w': warna }, onClick: () => sorotkan(i + 1) })), h('button.nt-warna.tanpa', { type: 'button', 'aria-label': 'Hapus sorot', title: 'Hapus sorot', data: { s: 0 }, onClick: () => sorotkan(0) }));
+    const lajur = h('div.nt-alat-isi', { onScroll: () => { palet(false); lanjut(); } }, ALAT.map((g, i) => h('div.nt-grup' + (i === 2 ? '.daftar' : ''), null, g.map(([id]) => alat.get(id)))));
+    const bilah = h('div.nt-alat', { role: 'toolbar', 'aria-label': 'Gaya teks', onMousedown: (e) => e.preventDefault() }, lajur, pal);
+    /* Di HP alatnya lebih panjang dari layar: bayangan di tepi kanan menandai masih ada lanjutannya. */
+    const lanjut = () => bilah.classList.toggle('lanjut', lajur.scrollWidth - lajur.clientWidth - lajur.scrollLeft > 6);
     const judul = h('textarea.nt-judul', { rows: '1', maxlength: '200', placeholder: 'Judul catatan', 'aria-label': 'Judul catatan', onInput: () => { if (/\n/.test(judul.value)) judul.value = judul.value.replace(/\s*\n\s*/g, ' '); tinggiJudul(); if (!judulKotor && !kotor) langkahBaru(); judulKotor = true; jadwalkan(); }, onKeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const x = E.isi.firstElementChild, k = { id: x.dataset.id, n: 0 }; pilihAkhir = { a: k, z: k }; fokus(); } }, onBlur: () => { simpan(); layar(); }, onFocus: layar });
     const isi = h('div.nt-isi', { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Isi catatan', data: { kosong: 'Tulis di sini. Link yang diketik langsung bisa diklik.' } });
     const gulir = h('div.nt-gulir', null, h('div.nt-kertas', null, judul, isi)), akar = h('div.nt', null, bilah, gulir);
-    E = { akar, bilah, alat, judul, isi, gulir }; tahu = new WeakMap(); wadah.replaceChildren(akar);
+    E = { akar, bilah, alat, palet: pal, judul, isi, gulir }; tahu = new WeakMap(); wadah.replaceChildren(akar); if (window.ResizeObserver) new ResizeObserver(lanjut).observe(lajur);
 
     isi.addEventListener('beforeinput', sebelum);
     isi.addEventListener('input', sesudah);
@@ -303,8 +450,8 @@
     isi.addEventListener('blur', () => { merangkai = false; simpan(); layar(); });
     /* Link dibuka dengan sekali klik atau ketuk. Di layar sentuh, ketukan pada link tidak memunculkan papan ketik. */
     isi.addEventListener('pointerdown', (e) => { jari = e.pointerType === 'touch'; });
-    isi.addEventListener('mousedown', (e) => { if (jari && e.target.closest('a')) e.preventDefault(); });
-    isi.addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); if (jari || getSelection().isCollapsed) window.open(a.href, '_blank', 'noopener,noreferrer'); });
+    isi.addEventListener('mousedown', (e) => { if ((jari && e.target.closest('a')) || kotakCentang(e)) e.preventDefault(); });
+    isi.addEventListener('click', (e) => { const c = kotakCentang(e); if (c) { e.preventDefault(); centang(c); return; } const a = e.target.closest('a'); if (!a) return; e.preventDefault(); if (jari || getSelection().isCollapsed) window.open(a.href, '_blank', 'noopener,noreferrer'); });
   }
   const tinggiJudul = () => { E.judul.style.height = 'auto'; E.judul.style.height = E.judul.scrollHeight + 'px'; };
 
@@ -319,16 +466,28 @@
     if (/^insert/.test(t) && besar > BATAS && e.cancelable) { e.preventDefault(); penuh(); return; }
     const p = pilihan(); if (!p) return; const x = cari(p.a.id);
     if (t === 'insertLineBreak') { e.preventDefault(); sisipBaris(); return; }
-    if (!ciut(p) || x.dataset.j === 'p' || !e.cancelable) return;
-    /* Enter di poin kosong, atau hapus di awal poin: poinnya selesai, kembali jadi paragraf biasa. */
-    if ((t === 'insertParagraph' && !panjang(bacaBlok(x))) || (/^delete.*Backward$/.test(t) && p.a.n === 0)) { e.preventDefault(); x.dataset.j = 'p'; sesudah(); }
+    if (!e.cancelable) return;
+    if (p.a.id !== p.z.id && /^(delete|insert(Text|Paragraph)$)/.test(t)) { e.preventDefault(); const k = hapusPilihan(p, t === 'insertText' ? e.data : ''); if (t === 'insertParagraph') pisah(cari(k.a.id), k.a.n); tampakkan(); return; }
+    if (!ciut(p) || x.dataset.j === 'p') return;
+    /* Enter di poin kosong, atau hapus di awal poin: naik satu tingkat, dan di tingkat teratas kembali jadi paragraf biasa. */
+    const j = x.dataset.j, d = D.dalam(j);
+    if ((t === 'insertParagraph' && !panjang(bacaBlok(x))) || (/^delete.*Backward$/.test(t) && p.a.n === 0)) { e.preventDefault(); x.dataset.j = d ? bertingkat(j, d - 1) : 'p'; sesudah(); }
+    else if (t === 'insertParagraph' && (j === 'h' || D.jenis(j) === 'cx')) { e.preventDefault(); pisah(x, p.a.n); }
   }
+  const PINTAS = { Digit1: 'h', Digit7: 'ol', Digit8: 'ul', Digit9: 'cl', KeyX: 'strikeThrough' };
   function tekan(e) {
+    if (e.isComposing) return; const p = pilihan(), b = p && cari(p.a.id);
+    if (e.key === 'Escape') { palet(false); return; }
+    /* Tab hanya dipakai di dalam poin. Di paragraf biasa, dan Shift+Tab di tingkat teratas, fokusnya pindah seperti biasa. */
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (daftarkah(b) && (geser(e.shiftKey ? -1 : 1) || !e.shiftKey)) e.preventDefault(); return; }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key.toLowerCase();
     if (k === 'z' || k === 'y') { e.preventDefault(); e.stopPropagation(); balik(k === 'y' || e.shiftKey); }
-    else if (e.shiftKey && (k === 'x' || e.code === 'Digit7' || e.code === 'Digit8')) { e.preventDefault(); gayakan(k === 'x' ? 'strikeThrough' : e.code === 'Digit7' ? 'ol' : 'ul'); }
+    else if (k === 'enter' && b && dasarJenis(b.dataset.j) === 'cl') { e.preventDefault(); centang(b); }
+    else if (e.shiftKey && e.code === 'KeyH') { e.preventDefault(); sorotkan(sorotKini() === sorotAkhir ? 0 : sorotAkhir); }
+    else if (e.shiftKey && PINTAS[e.code]) { e.preventDefault(); gayakan(PINTAS[e.code]); }
   }
-  document.addEventListener('selectionchange', () => { if (!E) return; const p = pilihan(); if (p) pilihAkhir = p; if (!merangkai) tandaiAlat(); });
+  document.addEventListener('pointerdown', (e) => { if (E && !E.palet.hidden && !E.palet.contains(e.target) && !E.alat.get('sorot').contains(e.target)) palet(false); });
+  document.addEventListener('selectionchange', () => { if (!E) return; const p = pilihan(); if (p) pilihAkhir = p; if (merangkai) return; if (sorotNanti && !(p && ciut(p) && p.a.id === sorotNanti.id && p.a.n === sorotNanti.n)) sorotNanti = null; tandaiAlat(); });
 
   /* ---------- Menggambar ---------- */
   function pasang(isi) {
@@ -356,9 +515,10 @@
     E.isi.classList.toggle('kosong', satuKosong()); tandaiAlat();
   };
   Nt.terbuka = () => !!kini;
+  Nt.unduh = (id) => { simpan(); LK.ekspor.note(id); };
   Nt.tutup = function () {
     if (E) { simpan(); E.akar.remove(); }
-    clearTimeout(nanti); kini = E = pilihAkhir = null; dasar = []; kotor = judulKotor = merangkai = tunda = false; besar = 0; layar();
+    clearTimeout(nanti); kini = E = pilihAkhir = sorotNanti = null; dasar = []; kotor = judulKotor = merangkai = tunda = false; besar = 0; layar();
   };
 
   /* Papan ketik HP menutupi separuh layar: tinggi halaman disesuaikan supaya bilah alat dan kursor tetap terlihat. */

@@ -41,13 +41,35 @@
     denganFokus(() => { sisi(); utama(); });
   }
 
+  /* Panel kiri bisa diciutkan jadi ikon saja di laptop; pilihannya diingat di perangkat ini. Di HP panelnya tetap laci. */
+  const laci = window.matchMedia('(max-width: 940px)');
+  A.ciutkan = function (ya) {
+    K.tutupPopover(false); D.ui.sisiCiut = ya; D.simpanUi(); A.gambar();
+  };
+  function sisiCiut() {
+    const l = D.ui.lokasi, buka = (id) => () => A.buka(id);
+    const tombol = (nama, ik, aktif, o) => h('button.sisi-ikon', Object.assign({ type: 'button', 'aria-label': nama, 'aria-current': aktif ? 'page' : null }, o), ikon(ik, 20));
+    const menu = (nama, ik, aktif, daftar, baru) => tombol(nama, ik, aktif, { 'aria-haspopup': 'menu', data: { jangkar: 'sisi-' + ik, fokus: 'sisi-' + ik }, onClick: (e) => K.menu(e.currentTarget, daftar.concat(D.boleh() ? [daftar.length ? '-' : null, baru] : daftar.length ? [] : [{ label: 'Belum ada isinya', mati: true, aksi() {} }]), { samping: true }) });
+    el('sisi').replaceChildren(
+      h('div.sisi-kepala', null, h('a.merek', { href: '#', 'aria-label': 'LangkahKecil, buka semua project', onClick: (e) => { e.preventDefault(); A.buka('semua'); } }, logo()[0])),
+      h('nav', { 'aria-label': 'Project, mind map, dan notes' },
+        tombol('Tampilkan panel', 'panel', false, { 'aria-expanded': 'false', data: { fokus: 'sisi-lipat' }, onClick: () => A.ciutkan(false) }), h('hr'),
+        menu('Project', 'kanban', l === 'semua' || !!D.proyek(l), [{ label: 'Semua project', ikon: 'lapis', pilih: l === 'semua', aksi: buka('semua') }].concat(D.proyekAktif().map((p) => ({ label: p.nama, awal: h('i.kertas-mini', { style: { background: p.warna } }), pilih: l === p.id, aksi: buka(p.id) }))), { label: 'Project baru', ikon: 'tambah', aksi: () => K.dialogProyek(null, A.buka) }),
+        menu('Mind Map', 'mindmap', !!D.diMindmap(), D.S.mindmap.map((m) => ({ label: m.nama, pilih: l === 'm:' + m.id, aksi: buka('m:' + m.id) })), { label: 'Mind map baru', ikon: 'tambah', aksi: LK.mindmap.baru }),
+        menu('Notes', 'note', !!D.diNote(), D.S.note.map((n) => ({ label: D.namaNote(n), pilih: l === 'n:' + n.id, aksi: buka('n:' + n.id) })), { label: 'Catatan baru', ikon: 'tambah', aksi: LK.note.baru })),
+      h('div.sisi-bawah', null,
+        D.boleh() && h('div.sisi-urung', null, [['Urungkan', 'urung', D.bisaUrung(), D.urung], ['Ulangi', 'ulang', D.bisaUlang(), D.ulang]].map(([nama, ik, bisa, aksi]) => tombol(nama, ik, false, { disabled: !bisa, data: { fokus: 'sisi-' + ik }, onClick: () => aksi() }))),
+        tombol('Pengaturan', 'gerigi', l === 'pengaturan', { data: { fokus: 'sisi-pengaturan' }, onClick: buka('pengaturan') }), D.adaTim() && N.sisi()));
+  }
   function sisi() {
+    const ciut = !!D.ui.sisiCiut && !laci.matches; document.body.classList.toggle('sisi-ciut', ciut); if (ciut) { sisiCiut(); return; }
     const l = D.ui.lokasi, aktif = D.proyekAktif();
     const baris = (id, nama, awal, n) => h('button.sisi-isi', { type: 'button', 'aria-current': l === id ? 'page' : null, data: { fokus: 'sisi-' + id }, onClick: () => A.buka(id) }, awal, h('span', null, nama), n != null && h('small', null, n));
     const buka = (t) => t.filter((x) => !D.selesai(x)).length;
     const bagian = (nama, ik, label, aksi, isi, kosong) => h('section.sisi-bagian', null, h('h2.sisi-judul', null, ikon(ik, 17), h('span', null, nama), D.boleh() && h('button.tombol-ikon.kecil', { type: 'button', 'aria-label': label, title: label, onClick: aksi }, ikon('tambah', 17))), isi.length ? isi : h('p.sisi-kosong', null, kosong));
     el('sisi').replaceChildren(
-      h('a.merek', { href: '#', 'aria-label': 'LangkahKecil, buka semua project', onClick: (e) => { e.preventDefault(); A.buka('semua'); } }, logo()),
+      h('div.sisi-kepala', null, h('a.merek', { href: '#', 'aria-label': 'LangkahKecil, buka semua project', onClick: (e) => { e.preventDefault(); A.buka('semua'); } }, logo()),
+        h('button.tombol-ikon.sisi-lipat', { type: 'button', 'aria-label': 'Ciutkan panel', title: 'Ciutkan panel', 'aria-expanded': 'true', data: { fokus: 'sisi-lipat' }, onClick: () => A.ciutkan(true) }, ikon('panel', 20))),
       h('nav', { 'aria-label': 'Project, mind map, dan notes' },
         bagian('Project', 'kanban', 'Project baru', () => K.dialogProyek(null, A.buka), [baris('semua', 'Semua project', ikon('lapis', 15), buka(D.taskLokasi('semua')))].concat(aktif.map((p) => baris(p.id, p.nama, h('i.kertas-mini', { style: { background: p.warna } }), buka(D.S.task.filter((t) => t.proyek === p.id))))), ''),
         bagian('Mind Map', 'mindmap', 'Mind map baru', LK.mindmap.baru, D.S.mindmap.map((m) => baris('m:' + m.id, m.nama)), 'Belum ada mind map.'),
@@ -86,7 +108,7 @@
   function kepalaNote(n) {
     document.title = D.namaNote(n) + ' · LangkahKecil';
     el('judul').replaceChildren(tombolSisi(), h('div.judul-halaman', null, h('h1', null, ikon('note', 20), h('span', null, 'Notes'))));
-    el('aksi').replaceChildren(...[tombolUrung(LK.note), D.boleh() && h('button.tombol-ikon', { type: 'button', 'aria-label': 'Hapus catatan', title: 'Hapus catatan', data: { fokus: 'hapus-note' }, onClick: () => LK.note.hapus(n.id) }, ikon('hapus'))].filter(Boolean));
+    el('aksi').replaceChildren(...[tombolUrung(LK.note), h('button.tombol.kedua', { type: 'button', 'aria-label': 'Unduh PDF', title: 'Unduh catatan ini sebagai PDF', disabled: !n.isi.length && !n.judul, data: { fokus: 'unduh-note' }, onClick: () => LK.note.unduh(n.id) }, ikon('unduh', 17), h('span', null, 'PDF')), D.boleh() && h('button.tombol-ikon', { type: 'button', 'aria-label': 'Hapus catatan', title: 'Hapus catatan', data: { fokus: 'hapus-note' }, onClick: () => LK.note.hapus(n.id) }, ikon('hapus'))].filter(Boolean));
     el('cari').parentNode.hidden = true;
   }
 

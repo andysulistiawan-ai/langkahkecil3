@@ -80,9 +80,10 @@
       ['c', null, 'Hari pembukaan', '#f3ae3d'], ['c1', 'c', '50 cangkir kopi gratis', '#b9e492'], ['c2', 'c', 'Musik akustik sore hari']
     ].forEach(([id, induk, teks, warna, link], i) => S.ide.push({ id: 'promo-' + id, mindmap: 'promo', induk: induk && 'promo-' + induk, teks, warna: warna || LK.data.WARNA_IDE, link: link || null, urut: i + 1 }));
     S.note.push({ id: 'rapat', judul: 'Rapat persiapan pembukaan', dibuat: Date.now(), isi: [
-      ['p', ['Hadir: ', ['Sinta, Dimas, Laras', 1]]], ['p', ''], ['p', [['Keputusan', 1]]],
-      ['ul', 'Pembukaan hari Sabtu pukul 10.00, pintu dibuka 30 menit lebih awal'], ['ul', ['50 cangkir pertama gratis, ', ['satu orang satu cangkir', 4]]], ['ul', [['Balon di pintu masuk', 8], ' diganti tanaman hias']], ['p', ''],
-      ['p', [['Langkah berikutnya', 1]]], ['ol', 'Dimas menghubungi vendor papan nama'], ['ol', 'Laras menyiapkan menu cetak'], ['ol', ['Sinta mengirim undangan ', ['paling lambat Kamis', 2]]], ['p', ''],
+      ['p', ['Hadir: ', ['Sinta, Dimas, Laras', 1]]], ['h', 'Keputusan'],
+      ['ul', ['Pembukaan ', ['hari Sabtu pukul 10.00', 16]]], ['ul1', 'Pintu dibuka 30 menit lebih awal'], ['ul1', 'Tamu undangan masuk lewat pintu samping'], ['ul', ['50 cangkir pertama gratis, ', ['satu orang satu cangkir', 4]]], ['ul', [['Balon di pintu masuk', 8], ' diganti tanaman hias']],
+      ['h', 'Yang harus beres'], ['cx', 'Dimas menghubungi vendor papan nama'], ['cl', 'Laras menyiapkan menu cetak'], ['cl', ['Sinta mengirim undangan ', ['paling lambat Kamis', 2]]],
+      ['h', 'Urutan acara'], ['ol', 'Sambutan singkat'], ['ol', 'Potong pita'], ['ol', 'Kopi gratis dibagikan'], ['p', ''],
       ['p', 'Denah ruangan: https://example.com/denah-kedai']
     ].map(([j, t], i) => ({ id: 'baris' + (i + 1), j, t })) });
     return S;
