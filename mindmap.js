@@ -160,14 +160,14 @@
       }
       const dx = p[0].x - awal.x, dy = p[0].y - awal.y;
       if (!geser && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 9 : 4)) return;
-      if (!geser) { geser = true; akar.classList.add('geser'); }
+      if (!geser) { geser = true; akar.classList.add('mm-digeser'); }
       pandang.x = awal.px + dx; pandang.y = awal.py + dy; terapkan();
     };
     const lepas = (e) => {
       if (!jari.delete(e.pointerId)) return;
       if (jari.size) { const g = geser; mulai(); geser = g; return; }
       window.removeEventListener('pointermove', gerak); window.removeEventListener('pointerup', lepas); window.removeEventListener('pointercancel', lepas);
-      akar.classList.remove('geser');
+      akar.classList.remove('mm-digeser');
       if (geser) { const t = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener('click', t, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', t, { capture: true }), 60); }
     };
     akar.addEventListener('pointerdown', (e) => {

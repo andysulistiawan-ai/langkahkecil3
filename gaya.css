@@ -602,7 +602,7 @@ body.menyeret, body.menyeret * { cursor: grabbing !important; user-select: none;
 /* ---------- Mind Map ---------- */
 #mindmap { position: relative; flex: 1; min-height: 0; }
 .mm { position: absolute; inset: 0; overflow: hidden; background: #fafafa radial-gradient(circle, #d3d7de 1px, transparent 1.5px) 0 0 / 24px 24px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.mm.geser, .mm.geser * { cursor: grabbing; }
+.mm-digeser, .mm-digeser * { cursor: grabbing; }
 .mm-isi { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .mm-garis { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; fill: none; stroke: #8b909a; stroke-width: 1.6; pointer-events: none; }
 .ide { position: absolute; font: 500 16px/21px var(--huruf); --k: #fdefd8; --t: #2c2e33; --g: #c7b99e; }
