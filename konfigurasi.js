@@ -3,6 +3,6 @@
    Jangan pernah menaruh kunci rahasia (sb_secret_... atau service_role) di sini.
    Bila dikosongkan, aplikasi berjalan tanpa login dan data tersimpan di browser saja. */
 window.LK_KONFIGURASI = {
-  alamat: '',
-  kunciPublik: ''
+  alamat: 'https://rlflnrfgwwgvhwrlvzqg.supabase.co',
+  kunciPublik: 'sb_publishable_yMjFtnLc3KtGNIeJtaETLg_BqIVUxkm'
 };
