@@ -7,7 +7,7 @@
   /* Dibuka langsung dari berkas, atau memakai ?contoh: tanpa login, data di browser saja. */
   N.aktif = adaKonfigurasi && location.protocol !== 'file:' && !contoh;
   N.modeContoh = adaKonfigurasi && contoh;
-  N.PERAN = { admin: ['Super Admin', 'Semua hal, termasuk mengurus akun'], anggota: ['Anggota', 'Menambah dan mengubah project, task, dan label'], pelihat: ['Hanya melihat', 'Membuka semua project tanpa bisa mengubah'] };
+  N.PERAN = { admin: ['Super Admin', 'Semua hal, termasuk mengurus akun'], anggota: ['Anggota', 'Menambah dan mengubah project, task, label, dan mind map'], pelihat: ['Hanya melihat', 'Membuka semua project dan mind map tanpa bisa mengubah'] };
   N.saya = null;
   N.admin = () => !!N.saya && N.saya.peran === 'admin';
 
@@ -62,11 +62,17 @@
 
   /* ---------- Halaman masuk ---------- */
   function luar(isi) {
-    const warna = [['#ffe066', '#9acdff'], ['#ffabd2', '#ffe066', '#b9e492'], ['#86e0d2']];
     document.body.classList.add('luar'); el('masuk').hidden = false;
     el('masuk').replaceChildren(
       h('div.masuk-isi', null, h('div.masuk-merek', null, h('img', { src: 'aset/logo-ikon.png', alt: '', width: '46', height: '41' }), h('img', { src: 'aset/logo-teks.png', alt: 'LangkahKecil', width: '168', height: '28' })), h('div.masuk-kotak', null, isi)),
-      h('div.masuk-gambar', { 'aria-hidden': 'true' }, warna.map((k) => h('div', null, h('b'), k.map((w) => h('i', { style: { background: w } }, h('s'), h('s')))))));
+      slogan());
+  }
+  /* Sisi kanan: slogan, dan tangga yang tiap anaknya makin besar. */
+  function slogan() {
+    const [, sub1, sub2] = K.SLOGAN, tangga = LK.svg('svg', { viewBox: '0 0 640 250', preserveAspectRatio: 'xMaxYMax meet', class: 'masuk-tangga', 'aria-hidden': 'true' });
+    let x = 0; [[46, 12], [58, 28], [72, 50], [90, 80], [108, 120], [126, 172], [140, 236]].forEach(([w, t], i) => { tangga.append(LK.svg('rect', { x, y: 250 - t, width: w + 1, height: t, class: 'anak-' + (i + 1) })); x += w; });
+    return h('div.masuk-slogan', null, h('div.masuk-kata', null, h('h2', null, K.taglineDua()), h('p.masuk-sub', null, sub1),
+      h('p.masuk-sub2', null, sub2.split(/(Mind Map|Kanban|Gantt Chart)/).map((s, i) => (i % 2 ? h('b', null, s) : s)))), tangga);
   }
   const tutupLuar = () => { document.body.classList.remove('luar'); el('masuk').hidden = true; el('masuk').replaceChildren(); };
 
@@ -86,7 +92,7 @@
 
   function halamanMasuk(kabar) {
     const nama = isian('username', { autocomplete: 'username', autofocus: true }), sandi = N.sandi('password', { autocomplete: 'current-password' });
-    luar(formulir('Masuk', kabar || 'Project dan task tim Anda, sama di semua perangkat.', [bidang('Username atau email', nama), bidang('Kata sandi', sandi)], 'Masuk', async () => { wajib(nama, sandi.isian); await masukDengan(nama.value, sandi.isian.value); },
+    luar(formulir('Masuk', kabar || 'Project, task, dan mind map tim Anda, sama di semua perangkat.', [bidang('Username atau email', nama), bidang('Kata sandi', sandi)], 'Masuk', async () => { wajib(nama, sandi.isian); await masukDengan(nama.value, sandi.isian.value); },
       [h('p.masuk-ket.kecil', null, 'Lupa kata sandi atau belum punya akun? Hubungi Super Admin tim Anda.'), linkContoh()]));
     nama.focus();
   }

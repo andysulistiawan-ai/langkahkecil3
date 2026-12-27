@@ -16,6 +16,26 @@
   };
   K.tekProgres = (t) => (t.langkah.length && !D.selesai(t) ? t.langkah.filter((l) => l.beres).length + '/' + t.langkah.length : D.progres(t) + '%');
 
+  /* ---------- Slogan ----------
+     Dipakai di laman login dan di kotak samping. Di samping, ketiganya bergantian tiap 10 detik. */
+  K.SLOGAN = ['Mulai dari Langkah Kecil, Wujudkan Tujuan Besar', 'Platform Project Management & Mind Mapping untuk Perencanaan yang Lebih Terstruktur', 'Susun ide dengan Mind Map, kelola pekerjaan dengan Kanban, dan pantau timeline menggunakan Gantt Chart'];
+  /* Tagline dipecah tepat sesudah koma, supaya “Langkah Kecil” dan “Tujuan Besar” tidak terpotong. */
+  K.taglineDua = () => { const i = K.SLOGAN[0].indexOf(',') + 1; return [h('span', null, K.SLOGAN[0].slice(0, i)), ' ', h('span', null, K.SLOGAN[0].slice(i).trim())]; };
+  let slogan = null;
+  /* Satu elemen yang sama dipakai terus, supaya gilirannya tidak kembali ke awal setiap samping digambar ulang. */
+  K.kotakSlogan = function () {
+    if (slogan) return slogan;
+    let ke = 0, waktu = 0;
+    const isi = K.SLOGAN.map((s, i) => h('p', null, i ? s : K.taglineDua()));
+    const langkah = K.SLOGAN.map((s, i) => h('button', { type: 'button', 'aria-label': 'Kalimat ' + (i + 1) + ' dari ' + K.SLOGAN.length, onClick: () => { tampil(i); ulangi(); } }));
+    const tampil = (i) => { ke = i; isi.forEach((p, n) => p.classList.toggle('tampil', n === i)); langkah.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i))); };
+    /* Berhenti sementara saat kursor ada di atasnya, supaya sempat dibaca sampai habis. */
+    const ulangi = () => { clearInterval(waktu); waktu = setInterval(() => { if (slogan.isConnected && !slogan.matches(':hover')) tampil((ke + 1) % K.SLOGAN.length); }, 10000); };
+    slogan = h('div.slogan', { role: 'group', 'aria-label': 'Tentang LangkahKecil' }, h('div.slogan-isi', null, isi), h('div.slogan-langkah', null, langkah));
+    tampil(0); ulangi();
+    return slogan;
+  };
+
   /* ---------- Popover ---------- */
   let pp = null;
   K.tutupPopover = function (kembali) {

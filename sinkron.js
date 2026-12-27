@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const LK = window.LK, B = (LK.baris = {});
-  const DAFTAR = ['proyek', 'status', 'kelompok', 'kertas', 'tampilan']; /* urutannya disimpan di isian "no" */
+  const DAFTAR = ['proyek', 'status', 'kelompok', 'kertas', 'tampilan', 'mindmap']; /* urutannya disimpan di isian "no" */
   const kunci = (j, i) => j + '/' + i;
   const belah = (k) => { const n = k.indexOf('/'); return [k.slice(0, n), k.slice(n + 1)]; };
   const sama = (a, b) => a === b || (a == null && b == null) || (a != null && b != null && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
@@ -60,17 +60,19 @@
       t.riwayat.forEach((x) => { d['r:' + x.w + '-' + x.j] = [x.teks, x.oleh || '']; });
       p.set(kunci('task', t.id), d);
     });
+    S.ide.forEach((x) => { const d = Object.assign({}, x); delete d.id; p.set(kunci('ide', x.id), d); });
     return p;
   };
 
   /* Kebalikan pecah. Hasilnya selalu dilewatkan D.rapikan. */
   B.rakit = function (p) {
-    const S = { versi: 1, contoh: false, task: [] }, label = [], urutkan = (d) => d.sort((a, b) => (a.no || 0) - (b.no || 0) || (a.id < b.id ? -1 : 1));
+    const S = { versi: 1, contoh: false, task: [], ide: [] }, label = [], urutkan = (d) => d.sort((a, b) => (a.no || 0) - (b.no || 0) || (a.id < b.id ? -1 : 1));
     DAFTAR.forEach((j) => { S[j] = []; });
     p.forEach((d, k) => {
       const [j, id] = belah(k);
       if (j === 'meta') S.contoh = !!d.contoh;
       else if (j === 'label') label.push(Object.assign({ id }, d));
+      else if (j === 'ide') S.ide.push(Object.assign({ id }, d));
       else if (j === 'task') {
         const t = { id, label: {}, langkah: [], menunggu: [], riwayat: [] };
         for (const f in d) {
@@ -90,6 +92,7 @@
     urutkan(label);
     S.kelompok.forEach((k) => { k.label = label.filter((l) => l.kelompok === k.id); });
     S.task.sort((a, b) => (a.dibuat || 0) - (b.dibuat || 0) || (a.id < b.id ? -1 : 1));
+    S.ide.sort((a, b) => (a.id < b.id ? -1 : 1));
     return S;
   };
 

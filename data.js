@@ -10,6 +10,8 @@
   D.WARNA_LABEL = ['#0063cc', '#0f766e', '#7c3aed', '#be185d', '#c2410c', '#15803d', '#0369a1', '#a21caf', '#b45309', '#b91c1c', '#4d7c0f', '#475569'];
   D.JENIS = { belum: 'Belum mulai', jalan: 'Berjalan', selesai: 'Selesai' };
 
+  D.WARNA_IDE = '#fdefd8'; /* warna kotak mind map yang baru dibuat */
+
   const kertasBawaan = () => [
     ['kuning', '#ffe066', 'Kuning'], ['oranye', '#ffbb70', 'Oranye'], ['koral', '#ffa197', 'Koral'],
     ['pink', '#ffabd2', 'Pink'], ['ungu', '#d0b8ff', 'Ungu'], ['biru', '#9acdff', 'Biru'],
@@ -35,7 +37,9 @@
     ],
     kertas: kertasBawaan(),
     task: [],
-    tampilan: []
+    tampilan: [],
+    mindmap: [],
+    ide: []
   });
 
   /* ---------- Merapikan data yang dimuat ----------
@@ -99,7 +103,21 @@
       id: v.id, nama: teks(v.nama, 'Tampilan'), view: v.view === 'gantt' ? 'gantt' : 'kanban', baris: teks(v.baris),
       warnaDari: teks(v.warnaDari, 'kertas'), saring: D.rapikanSaring(v.saring)
     }));
-    return { versi: 1, contoh: !!m.contoh, proyek, status, kelompok, kertas, task, tampilan };
+    const mindmap = daftar(m.mindmap).filter(unik()).map((x) => ({ id: x.id, nama: teks(x.nama).trim().slice(0, 120) || 'Mind map', dibuat: +x.dibuat || Date.now() }));
+    const adaM = new Set(mindmap.map((x) => x.id));
+    const ide = daftar(m.ide).filter(unik()).filter((x) => adaM.has(x.mindmap) && !adaM.has(x.id)).map((x, i) => ({
+      id: x.id, mindmap: x.mindmap, induk: typeof x.induk === 'string' ? x.induk : null, teks: teks(x.teks).slice(0, 500),
+      warna: warna(x.warna, D.WARNA_IDE), link: LK.linkSah(x.link), urut: Number.isFinite(x.urut) ? x.urut : i
+    }));
+    /* Kotak yang induknya sudah dihapus orang lain menempel ke kepala utama, supaya idenya tidak hilang diam-diam. */
+    const perIde = new Map(ide.map((x) => [x.id, x])), aman = new Set();
+    ide.forEach((x) => {
+      if (x.induk && (!perIde.has(x.induk) || perIde.get(x.induk).mindmap !== x.mindmap)) x.induk = null;
+      const jejak = new Set();
+      for (let y = x; y && !aman.has(y.id); y = perIde.get(y.induk)) { if (jejak.has(y.id)) { y.induk = null; break; } jejak.add(y.id); }
+      jejak.forEach((i) => aman.add(i));
+    });
+    return { versi: 1, contoh: !!m.contoh, proyek, status, kelompok, kertas, task, tampilan, mindmap, ide };
   };
 
   /* ---------- Muat dan simpan ---------- */
@@ -206,7 +224,9 @@
   let ix = {};
   function indeks() {
     const S = D.S;
-    ix = { task: new Map(S.task.map((t) => [t.id, t])), proyek: new Map(S.proyek.map((p) => [p.id, p])), status: new Map(S.status.map((s) => [s.id, s])), kertas: new Map(S.kertas.map((k) => [k.id, k])), kelompok: new Map(S.kelompok.map((k) => [k.id, k])), label: new Map(), pohon: new Map(), turunan: new Map() };
+    ix = { task: new Map(S.task.map((t) => [t.id, t])), proyek: new Map(S.proyek.map((p) => [p.id, p])), status: new Map(S.status.map((s) => [s.id, s])), kertas: new Map(S.kertas.map((k) => [k.id, k])), kelompok: new Map(S.kelompok.map((k) => [k.id, k])), label: new Map(), pohon: new Map(), turunan: new Map(), mindmap: new Map(S.mindmap.map((x) => [x.id, x])), ide: new Map(S.ide.map((x) => [x.id, x])), cabang: new Map() };
+    S.ide.forEach((x) => { const i = x.induk || x.mindmap; if (!ix.cabang.has(i)) ix.cabang.set(i, []); ix.cabang.get(i).push(x); });
+    ix.cabang.forEach((c) => c.sort((a, b) => a.urut - b.urut || (a.id < b.id ? -1 : 1)));
     S.kelompok.forEach((k) => {
       const anak = new Map(), hasil = [];
       k.label.forEach((l) => { const i = l.induk || ''; if (!anak.has(i)) anak.set(i, []); anak.get(i).push(l); });
@@ -440,6 +460,26 @@
     k.label = k.label.filter((l) => !buang.has(l.id));
     S.task.forEach((t) => { if (t.label[k.id]) { t.label[k.id] = t.label[k.id].filter((x) => !buang.has(x)); if (!t.label[k.id].length) delete t.label[k.id]; } });
   };
+
+  /* ---------- Mind Map ----------
+     Kepala utama memakai id mind map-nya, jadi cabang tingkat pertama adalah D.cabang(id mind map). */
+  D.mindmap = (id) => ix.mindmap.get(id);
+  D.ide = (id) => ix.ide.get(id);
+  D.cabang = (id) => ix.cabang.get(id) || [];
+  D.diMindmap = () => (D.ui.lokasi.startsWith('m:') ? D.mindmap(D.ui.lokasi.slice(2)) || null : null);
+  /* Semua kotak di bawah id, tanpa id itu sendiri. */
+  D.turunanIde = (id) => { const hasil = []; const telusur = (i) => D.cabang(i).forEach((x) => { hasil.push(x.id); telusur(x.id); }); telusur(id); return hasil; };
+  D.tambahMindmap = (S, nama) => { const m = { id: LK.id(), nama, dibuat: Date.now() }; S.mindmap.push(m); return m.id; };
+  D.hapusMindmap = (S, id) => { S.mindmap = S.mindmap.filter((x) => x.id !== id); S.ide = S.ide.filter((x) => x.mindmap !== id); };
+  /* induk: id kotak atau id mind map. sesudah: kotak sejajar yang mendahului; kosong berarti paling bawah. */
+  D.tambahIde = function (S, mindmap, induk, sesudah) {
+    const c = D.cabang(induk), i = sesudah ? c.findIndex((x) => x.id === sesudah) : c.length - 1, a = c[i], b = c[i + 1];
+    const x = { id: LK.id(), mindmap, induk: induk === mindmap ? null : induk, teks: '', warna: D.WARNA_IDE, link: null, urut: a && b ? (a.urut + b.urut) / 2 : a ? a.urut + 1 : 1 };
+    if (a && b && !(b.urut - a.urut > 1e-6)) c.concat(x).sort((p, q) => (p === x ? i + 0.5 : c.indexOf(p)) - (q === x ? i + 0.5 : c.indexOf(q))).forEach((p, n) => { p.urut = n + 1; });
+    S.ide.push(x);
+    return x.id;
+  };
+  D.hapusIde = (S, id) => { const buang = new Set(D.turunanIde(id).concat(id)); S.ide = S.ide.filter((x) => !buang.has(x.id)); };
 
   /* ---------- Ekspor tabel ---------- */
   D.csv = function (daftar) {

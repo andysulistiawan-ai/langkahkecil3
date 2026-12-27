@@ -82,6 +82,9 @@
     kunci: 'M5.5 11h13v9h-13zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
     keluar: 'M13 4.5H5v15h8M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5',
     orang: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20a7.5 7.5 0 0 1 15 0',
+    kurang: 'M5 12h14',
+    pas: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+    mindmap: 'M3.5 9.5h6v5h-6zM15 4h5.5v5H15zM15 15h5.5v5H15zM15 6.5c-3.5 0-2 5.5-5.5 5.5 3.5 0 2 5.5 5.5 5.5',
     luar: 'M14 4.5h5.5V10M19.5 4.5L11 13M17.5 13.5v6h-13v-13h6'
   };
   LK.ikon = function (nama, ukuran) {
@@ -104,6 +107,13 @@
       hasil.push({ url: u.href, situs: u.hostname.replace(/^www\./, ''), jalur: jalur === '/' ? '' : jalur });
     }
     return hasil;
+  };
+
+  /* Satu link yang diketik pengguna. Hasilnya alamat lengkap, atau null bila bukan link web. */
+  LK.linkSah = function (s) {
+    s = String(s || '').trim(); if (!s || s.length > 2000 || /\s/.test(s)) return null;
+    if (!/^https?:\/\//i.test(s)) { if (/^[a-z][a-z0-9+-]*:/i.test(s) || s.startsWith('/')) return null; s = 'https://' + s; }
+    try { const u = new URL(s); return /^https?:$/.test(u.protocol) && /[^.]\.[^.]/.test(u.hostname) ? u.href : null; } catch (e) { return null; }
   };
 
   LK.id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

@@ -73,6 +73,12 @@
     t('s7', 'situs', 'Siapkan iklan peluncuran', 'pink', 'backlog', 18, 30, { pic: 'sinta', departemen: 'mkt-iklan', divisi: 'online', label: 'medsos' });
     t('s8', 'situs', 'Uji coba pesanan', 'biru', 'backlog', 17, 25, { pic: ['dimas', 'bimo'], departemen: 'it', divisi: 'online', label: 'web' }, { menunggu: ['s5'] });
     t('s9', 'situs', 'Situs dibuka untuk umum', 'koral', 'backlog', 38, 38, { pic: 'dimas', departemen: 'it', divisi: 'online', prioritas: 'tinggi' }, { tonggak: true, menunggu: ['s8'] });
+
+    S.mindmap.push({ id: 'promo', nama: 'Ide promosi pembukaan', dibuat: Date.now() });
+    [['a', null, 'Media sosial', '#f3ae3d'], ['a1', 'a', 'Reels suasana dapur'], ['a2', 'a', 'Kuis tebak menu'], ['a3', 'a', 'Contoh gaya konten', null, 'https://example.com/gaya-konten'],
+      ['b', null, 'Warga sekitar', '#f3ae3d'], ['b1', 'b', 'Selebaran ke kantor terdekat'], ['b2', 'b', 'Kupon untuk tetangga'],
+      ['c', null, 'Hari pembukaan', '#f3ae3d'], ['c1', 'c', '50 cangkir kopi gratis', '#b9e492'], ['c2', 'c', 'Musik akustik sore hari']
+    ].forEach(([id, induk, teks, warna, link], i) => S.ide.push({ id: 'promo-' + id, mindmap: 'promo', induk: induk && 'promo-' + induk, teks, warna: warna || LK.data.WARNA_IDE, link: link || null, urut: i + 1 }));
     return S;
   };
 })();

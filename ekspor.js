@@ -266,6 +266,32 @@
     } };
   }
 
+  /* ---------- Mind Map ----------
+     Selalu satu halaman landscape: peta diletakkan di tengah dan dikecilkan bila perlu. Tombol + tidak ikut. */
+  function susunMindmap(o, p) {
+    const hi = '500 16px ' + ISI, hk = '600 20px ' + JUDUL, m = D.mindmap(o.id), isi = new Map(), S = LK.mindmap;
+    const ukur = (id) => {
+      const x = id === o.id ? null : D.ide(id), huruf = x ? hi : hk, tl = x ? 21 : 26, px = x ? 16 : 26, py = x ? 11 : 14, kait = x && x.link ? 24 : 0;
+      const baris = (x ? x.teks : m.nama).split('\n').flatMap((s) => bungkus(s, huruf, (x ? 268 : 320) - 2 - px * 2 - kait));
+      const w = Math.max(x ? 92 : 130, Math.ceil(Math.max(...baris.map((s) => lebarTeks(s, huruf)))) + 2 + px * 2 + kait), t = Math.max(x ? 45 : 56, baris.length * tl + py * 2 + 2);
+      isi.set(id, { x, huruf, tl, kait, baris }); return { w, h: t };
+    };
+    const g = S.susun(o.id, ukur), K0 = KERTAS[p.kertas], tepi = 24;
+    let lebar = g.w + tepi * 2, tinggi = g.h + tepi * 2;
+    if (K0) { const r = (K0.w - TEPI_KERTAS * 2) / (K0.h - TEPI_KERTAS * 2 - KAKI); lebar = Math.max(lebar, tinggi * r, K0.w); tinggi = lebar / r; }
+    const x0 = (lebar - g.w) / 2, y0 = (tinggi - g.h) / 2;
+    return { lebar, tinggi, isiAkhir: tinggi - 4, kepala: [0, 0], tanpaGaris: true, gambar: (c) => {
+      c.save(); c.translate(x0, y0); c.strokeStyle = '#8b909a'; c.lineWidth = 1.6; c.stroke(new Path2D(g.garis.map((x) => x.d).join('')));
+      g.letak.forEach((q, id) => {
+        const n = isi.get(id), warna = n.x ? n.x.warna : S.KEPALA, tinta = n.x ? W.tinta(warna) : '#ffffff', tengah = q.x + (q.w - n.kait) / 2;
+        kotak(c, q.x + 0.5, q.y + 0.5, q.w - 1, q.h - 1, n.x ? 10 : 28, warna, n.x ? S.garisKotak(warna) : null);
+        n.baris.forEach((s, i) => teks(c, s, tengah, q.cy + (i - (n.baris.length - 1) / 2) * n.tl + 1, n.huruf, tinta, 'center'));
+        if (n.kait) gambarIkon(c, 'kait', q.x + q.w - 28, q.cy - 8, 16, tinta);
+      });
+      c.restore();
+    } };
+  }
+
   /* ---------- Kanvas dan halaman ---------- */
   function kanvas(w, t, s) {
     const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(t * s);
@@ -302,7 +328,7 @@
   function gambarHalaman(g, b, i, k) {
     const { K0, tepi, s, hal } = b, q = hal[i], [c, x] = kanvas(K0.w, K0.h, k), awal = g.kepala[0], hk = g.kepala[1] - awal, x0 = (K0.w - g.lebar * s) / 2;
     const di = (fn) => { x.save(); x.translate(x0, tepi); x.scale(s, s); fn(); x.restore(); };
-    const iris = (dari, sampai, y, lanjutan) => di(() => { x.beginPath(); x.rect(0, y - 1, g.lebar, sampai - dari + 2); x.clip(); x.translate(0, y - dari); g.gambar(x, [dari, sampai], lanjutan); garis(x, TEPI, sampai, g.lebar - TEPI, sampai, C.garis); });
+    const iris = (dari, sampai, y, lanjutan) => di(() => { x.beginPath(); x.rect(0, y - 1, g.lebar, sampai - dari + 2); x.clip(); x.translate(0, y - dari); g.gambar(x, [dari, sampai], lanjutan); if (!g.tanpaGaris) garis(x, TEPI, sampai, g.lebar - TEPI, sampai, C.garis); });
     if (q.kop) iris(0, q.b, 0);
     else {
       let y = 8; iris(awal, awal + hk, y); y += hk;
@@ -338,7 +364,7 @@
     return new Blob(potong, { type: 'application/pdf' });
   }
 
-  const susun = (o, p, f) => (o.view === 'gantt' ? susunGantt : susunKanban)(o, p, f || 1);
+  const susun = (o, p, f) => ({ gantt: susunGantt, kanban: susunKanban, mindmap: susunMindmap }[o.view])(o, p, f || 1);
   const muatHuruf = () => (document.fonts && document.fonts.load ? Promise.all(['700 28px Gabarito', '600 15px Gabarito', '500 13px "Hanken Grotesk"', '600 13px "Hanken Grotesk"', '700 12px "Hanken Grotesk"'].map((f) => document.fonts.load(f))).catch(() => {}) : Promise.resolve());
 
   /* A3 300 dpi melewati batas kanvas di HP, jadi di sana cukup 200 dpi. */
@@ -365,23 +391,29 @@
   };
 
   /* ---------- Dialog ---------- */
+  const JENIS = { gantt: 'Gantt', kanban: 'Kanban', mindmap: 'Mind Map' };
   let ingat = { format: 'png', kertas: 'a4', legenda: true, satu: false };
+  X.bukaMindmap = (id) => dialog({ view: 'mindmap', id }, D.mindmap(id).nama, null);
   X.buka = async function () {
     const o = LK.app.lingkup(); if (!o.daftar.length) { K.kabar('Tidak ada task untuk disimpan. Longgarkan filternya dulu.'); return; }
+    const pr = D.proyek(o.lokasi);
+    dialog(o, pr ? pr.nama : 'Semua project', G.jangkauan(o.daftar, 'minggu', 0, true));
+  };
+  function dialog(o, judul, j) {
     K.tutupPopover(false);
-    const pr = D.proyek(o.lokasi), j = G.jangkauan(o.daftar, 'minggu', 0, true);
-    const p = Object.assign({ judul: pr ? pr.nama : 'Semua project', dari: j.a, sampai: j.b }, ingat);
+    const mm = o.view === 'mindmap', p = Object.assign({ judul }, j && { dari: j.a, sampai: j.b }, ingat, mm && { satu: true });
     const pratinjau = h('div.pratinjau'), info = h('p.petunjuk'), khusus = h('div');
     let nomor = 0;
     const lihat = async () => {
       const n = ++nomor; await muatHuruf(); if (n !== nomor) return;
-      ingat = { format: p.format, kertas: p.kertas, legenda: p.legenda, satu: p.satu }; p0 = p;
+      ingat = { format: p.format, kertas: p.kertas, legenda: p.legenda, satu: mm ? ingat.satu : p.satu }; p0 = p;
       let isi;
-      if (p.kertas === 'papan') { const g = susun(o, p); isi = [kePng(g, Math.min(1, 1100 / g.lebar))]; info.textContent = 'Seluruh papan dalam satu gambar, panjangnya mengikuti isi papan.'; }
+      if (p.kertas === 'papan') { const g = susun(o, p); isi = [kePng(g, Math.min(1, 1100 / g.lebar))]; info.textContent = mm ? 'Seluruh peta dalam satu gambar, ukurannya mengikuti isi peta.' : 'Seluruh papan dalam satu gambar, panjangnya mengikuti isi papan.'; }
       else {
         const { g, b } = siapkan(o, p), n2 = b.hal.length, nama = KERTAS[p.kertas].nama + ' landscape';
         isi = b.hal.slice(0, 6).map((_, i) => gambarHalaman(g, b, i, 1.3));
         info.textContent = (p.format === 'pdf' ? nama + ', ' + n2 + ' halaman.' : nama + ', ' + dpiPng(p) + ' dpi.' + (n2 > 1 ? ' Terbagi jadi ' + n2 + ' gambar, satu per halaman.' : '')) + (n2 > 6 ? ' Pratinjau menampilkan 6 halaman pertama.' : '');
+        if (mm && b.s * 16 < 6) info.textContent += ' Petanya besar, jadi tulisannya kecil.' + (p.kertas === 'a4' ? ' Coba A3' + (p.format === 'png' ? ' atau Ikut peta.' : '.') : p.format === 'png' ? ' Coba Ikut peta.' : '');
       }
       isi.forEach((c, i) => { c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Pratinjau ' + p.judul + (isi.length > 1 ? ', halaman ' + (i + 1) : '')); }); pratinjau.replaceChildren(...isi);
     };
@@ -392,18 +424,18 @@
       if (b - a < 6 || b - a > 1500) { info.textContent = 'Rentang tanggal minimal 7 hari dan paling lama 4 tahun.'; return; } p[kunci] = v; lihat(); } }));
     const pilihan = () => {
       if (p.format === 'pdf' && p.kertas === 'papan') p.kertas = 'a4';
-      khusus.replaceChildren(h('div.bidang', null, h('span.label', null, 'Ukuran landscape'), ruas('Ukuran landscape', [['a4', 'A4'], ['a3', 'A3']].concat(p.format === 'png' ? [['papan', 'Ikut papan']] : []), 'kertas')), ...(p.kertas === 'papan' ? [] : [saklar('Muat semua di satu halaman', 'satu')]));
+      khusus.replaceChildren(h('div.bidang', null, h('span.label', null, 'Ukuran landscape'), ruas('Ukuran landscape', [['a4', 'A4'], ['a3', 'A3']].concat(p.format === 'png' ? [['papan', mm ? 'Ikut peta' : 'Ikut papan']] : []), 'kertas')), ...(p.kertas === 'papan' || mm ? [] : [saklar('Muat semua di satu halaman', 'satu')]));
     };
     pilihan();
     let waktu = 0;
-    const namaBerkas = () => (p.judul.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'LangkahKecil') + ' - ' + (o.view === 'gantt' ? 'Gantt' : 'Kanban') + ' ' + T.teks(T.hariIni());
+    const namaBerkas = () => (p.judul.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'LangkahKecil') + ' - ' + JENIS[o.view] + ' ' + T.teks(T.hariIni());
     const jalankan = async (fn) => { try { await fn(); } catch (e) { console.error(e); K.kabar('Gagal membuat berkas: ' + e.message, { lama: 7000 }); } };
     K.dialog('Simpan gambar atau PDF', [h('div.ekspor', null, h('div.ekspor-atur', null,
       h('div.bidang', null, h('span.label', null, 'Format'), ruas('Format', [['png', 'PNG'], ['pdf', 'PDF']], 'format')),
-      h('div.bidang', null, h('label.label', { for: 'x-judul' }, 'Judul laporan'), h('input.isian', { id: 'x-judul', value: p.judul, maxlength: '120', onInput: (e) => { p.judul = e.target.value.trim() || 'LangkahKecil'; clearTimeout(waktu); waktu = setTimeout(lihat, 250); } })),
+      !mm && h('div.bidang', null, h('label.label', { for: 'x-judul' }, 'Judul laporan'), h('input.isian', { id: 'x-judul', value: p.judul, maxlength: '120', onInput: (e) => { p.judul = e.target.value.trim() || 'LangkahKecil'; clearTimeout(waktu); waktu = setTimeout(lihat, 250); } })),
       o.view === 'gantt' && h('div.bidang', null, h('div.dua', null, tgl('Dari tanggal', 'dari'), tgl('Sampai tanggal', 'sampai'))),
-      khusus, saklar('Tampilkan arti warna', 'legenda'),
-      h('p.petunjuk', null, 'Mengikuti baris, warna, dan filter yang sedang dipakai.')), h('div.ekspor-lihat', null, pratinjau, info))], [
+      khusus, !mm && saklar('Tampilkan arti warna', 'legenda'),
+      h('p.petunjuk', null, mm ? 'Seluruh cabang ikut tercetak. Tombol + tidak ikut.' : 'Mengikuti baris, warna, dan filter yang sedang dipakai.')), h('div.ekspor-lihat', null, pratinjau, info))], [
       { label: 'Batal' },
       window.ClipboardItem && navigator.clipboard && { label: 'Salin gambar', ikon: 'salin', kelas: 'kedua', aksi: () => { jalankan(async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': X.buat(o, Object.assign({}, p, { format: 'png', satu: true })).then((r) => r.blob) })]); K.kabar('Gambar disalin. Tempel di WhatsApp, email, atau slide.'); }); } },
       { label: 'Unduh', ikon: 'unduh', utama: true, aksi: () => { jalankan(async () => { const r = await X.buat(o, p), n = r.berkas.length, nama = namaBerkas();
@@ -412,5 +444,5 @@
       }); } }
     ].filter(Boolean), { lebar: true });
     lihat();
-  };
+  }
 })();
