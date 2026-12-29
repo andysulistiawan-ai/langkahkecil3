@@ -3,7 +3,7 @@
    bukan hanya bagian yang terlihat di layar. Setelan otomatisnya A4 landscape
    untuk PNG maupun PDF; papan yang panjang dibagi ke beberapa halaman.
    PDF ditulis langsung di sini (satu gambar per halaman) tanpa pustaka tambahan.
-   Catatan diunduh sebagai PDF A4 tegak, dengan link yang bisa diklik. */
+   Satu catatan diunduh sebagai PDF A4 tegak dengan link yang bisa diklik, atau sebagai satu gambar PNG setinggi isinya. */
 (function () {
   'use strict';
   const LK = window.LK, D = LK.data, K = LK.k, T = LK.tgl, G = LK.gantt, h = LK.h, ikon = LK.ikon, W = LK.warna;
@@ -376,8 +376,10 @@
   const LATIN = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
   const winAnsi = (s) => [...s].map((c) => { const k = c.codePointAt(0), i = LATIN.indexOf(c), n = i >= 0 ? 128 + i : k; return c === '☐' ? '[ ]' : c === '☑' ? '[x]' : (n < 32 || n > 255 || (i < 0 && n > 126 && n < 160)) ? '' : n > 126 ? '\\' + n.toString(8) : /[()\\]/.test(c) ? '\\' + c : c; }).join('');
 
-  /* ---------- Catatan: PDF A4 tegak ---------- */
-  const SURAT = { w: 595.28, h: 841.89, tepi: 56, bawah: 60 };
+  /* ---------- Satu catatan: PDF A4 tegak atau PNG ----------
+     Keduanya menyebut papan dan tanggalnya, supaya bisa langsung diteruskan sebagai laporan. */
+  const SURAT = { w: 595.28, h: 841.89, tepi: 56, atas: 78, bawah: 60 };
+  const KARTU = { w: 480, h: Infinity, tepi: 34, atas: 72, bawah: 34 }; /* PNG: sempit, supaya hurufnya tetap terbaca saat dikirim lewat chat */
   /* Memecah satu paragraf bergaya menjadi baris selebar maks. Hasil: baris berisi potongan {s, g, url, x, w}. */
   function barisKaya(t, maks, huruf) {
     const penuh = D.teksBlok(t), link = LK.cariLink(penuh), hasil = []; let kini = [], x = 0, pos = 0;
@@ -401,8 +403,8 @@
     }
     ganti(); return hasil;
   }
-  function susunNote(n) {
-    const lebar = SURAT.w - SURAT.tepi * 2, nomor = D.nomorBlok(n.isi), semua = [], hal = [[]];
+  function susunNote(n, K0) {
+    const lebar = K0.w - K0.tepi * 2, nomor = D.nomorBlok(n.isi), semua = [], hal = [[]];
     const huruf = (dasar, u, jenis) => (g) => (g & 2 ? 'italic ' : '') + (g & 1 ? 700 : dasar) + ' ' + u + 'px ' + jenis;
     const tambah = (t, maks, o) => barisKaya(t, maks, o.huruf).forEach((isi, i) => semua.push(Object.assign({ isi }, o, i && { atas: 0, tanda: null })));
     if (n.judul) tambah(n.judul, lebar, { huruf: huruf(700, 22, JUDUL), u: 22, tinggi: 28, atas: 0, x: 0, ikut: true });
@@ -411,20 +413,28 @@
       if (j === 'h') tambah(b.t, lebar, { huruf: huruf(700, 14.5, JUDUL), u: 14.5, tinggi: 20, atas: i ? 10 : atas, x: 0, ikut: true });
       else { const x = j === 'p' ? 0 : 22 + d * 19; tambah(b.t, lebar - x, { huruf: huruf(400, 11, ISI), u: 11, tinggi: 17, atas, x, tanda: j === 'p' ? null : { j, d, s: nomor[i] }, beres: j === 'cx' }); }
     });
-    let y = SURAT.tepi;
+    let y = K0.atas;
     semua.forEach((b, i) => {
       const k = hal[hal.length - 1], lanjut = semua[i + 1], perlu = b.atas + b.tinggi + (b.ikut && lanjut ? lanjut.atas + lanjut.tinggi : 0);
-      if (k.length && y + perlu > SURAT.h - SURAT.bawah) { hal.push([]); y = SURAT.tepi; }
+      if (k.length && y + perlu > K0.h - K0.bawah) { hal.push([]); y = SURAT.tepi; }
       const kiniHal = hal[hal.length - 1]; if (hal.length > 1 && !kiniHal.length && !b.isi.length && !b.tanda) return; /* baris kosong tidak membuka halaman baru */
       y += kiniHal.length ? b.atas : 0; kiniHal.push(Object.assign({ y }, b)); y += b.tinggi;
     });
     if (hal.length > 1 && !hal[hal.length - 1].length) hal.pop();
-    return hal;
+    hal.tinggi = y; return hal;
   }
-  function gambarNote(baris, skala, kaki) {
-    const [c, x] = kanvas(SURAT.w, SURAT.h, skala), tulis = (s, a, b, huruf, warna, rata) => { x.font = huruf; x.fillStyle = warna; x.textAlign = rata || 'left'; x.textBaseline = 'alphabetic'; x.fillText(s, a, b); };
+  const asalNote = (n) => ({ papan: (D.papan(n.papan) || {}).nama || 'Notes', tanggal: T.lengkap(T.hariIni()) });
+  const HURUF_ASAL = '600 9.5px ' + ISI;
+  /* o: ukuran halaman (K0), catatannya (n), nomor halaman (i), dan tulisan kaki. */
+  function gambarNote(baris, skala, o) {
+    const K0 = o.K0, kaki = o.kaki, [c, x] = kanvas(K0.w, K0.h, skala), tulis = (s, a, b, huruf, warna, rata) => { x.font = huruf; x.fillStyle = warna; x.textAlign = rata || 'left'; x.textBaseline = 'alphabetic'; x.fillText(s, a, b); };
+    const asal = asalNote(o.n), kop = (y, tepi) => { const w = lebarTeks(asal.tanggal, HURUF_ASAL); teks(x, pendekkan(asal.papan, HURUF_ASAL, K0.w - tepi * 2 - w - 16), tepi, y, HURUF_ASAL, C.tinta); teks(x, asal.tanggal, K0.w - tepi, y, HURUF_ASAL, C.tinta, 'right'); };
+    if (K0 === SURAT) { x.fillStyle = o.n.warna; x.fillRect(0, 0, K0.w, o.i ? 9 : 42); if (!o.i) kop(21.5, K0.tepi); }
+    else {
+      x.fillStyle = W.campur(o.n.warna, '#ffffff', .72); x.fillRect(0, 0, K0.w, K0.h); x.fillStyle = o.n.warna; x.fillRect(0, 0, K0.w, 46); kop(23.5, K0.tepi);
+    }
     baris.forEach((b) => {
-      const kiri = SURAT.tepi + b.x, dasar = b.y + b.tinggi * 0.5 + b.u * 0.35, t = b.tanda;
+      const kiri = K0.tepi + b.x, dasar = b.y + b.tinggi * 0.5 + b.u * 0.35, t = b.tanda;
       if (t) {
         const p = kiri - 22, tengah = b.y + b.tinggi / 2;
         if (t.j === 'ul') { if (t.d === 1) { x.beginPath(); x.arc(p + 11, tengah, 1.9, 0, Math.PI * 2); x.strokeStyle = C.kini; x.lineWidth = 1; x.stroke(); } else if (t.d) kotak(x, p + 9, tengah - 2, 4, 4, 0.5, C.kini); else bulat(x, p + 11, tengah, 2.2, C.kini); }
@@ -437,22 +447,31 @@
         if (q.url || q.g & 4) garis(x, a, dasar + 1.9, a + q.w, dasar + 1.9, warna, 0.6); if (q.g & 8 || b.beres) garis(x, a, dasar - b.u * 0.29, a + q.w, dasar - b.u * 0.29, warna, 0.7);
       });
     });
-    if (kaki) teks(x, kaki, SURAT.w - SURAT.tepi, SURAT.h - 32, '500 8.5px ' + ISI, C.tinta2, 'right');
+    if (kaki) teks(x, kaki, K0.w - K0.tepi, K0.h - 32, '500 8.5px ' + ISI, C.tinta2, 'right');
     return c;
   }
   X.buatNote = async function (n) {
-    await muatHuruf(); const hal = susunNote(n), judul = D.namaNote(n), TANDA = { ul: '•', cl: '☐', cx: '☑' };
-    const lapis = (i) => { const q = { teks: [], link: [] }; hal[i].forEach((b) => {
+    await muatHuruf(); const hal = susunNote(n, SURAT), judul = D.namaNote(n), TANDA = { ul: '•', cl: '☐', cx: '☑' };
+    const lapis = (i) => { const q = { teks: [], link: [] }, asal = asalNote(n); if (!i) q.teks.push({ s: asal.papan, x: SURAT.tepi, y: 25, u: 9.5, w: lebarTeks(asal.papan, HURUF_ASAL) }); if (!i) q.teks.push({ s: asal.tanggal, x: SURAT.w - SURAT.tepi - lebarTeks(asal.tanggal, HURUF_ASAL), y: 25, u: 9.5, w: lebarTeks(asal.tanggal, HURUF_ASAL) }); hal[i].forEach((b) => {
       const kiri = SURAT.tepi + b.x, y = b.y + b.tinggi * 0.5 + b.u * 0.35; if (b.tanda) q.teks.push({ s: TANDA[b.tanda.j] || b.tanda.s, x: kiri - 18, y, u: b.u, w: 10 });
       b.isi.forEach((p) => { if (p.s.trim()) q.teks.push({ s: p.s, x: kiri + p.x, y, u: b.u, w: p.w }); if (p.url) q.link.push({ x: kiri + p.x, y: b.y, w: p.w, t: b.tinggi, url: p.url }); });
     }); return q; };
-    const blob = await tulisPdf(hal.length, (i) => gambarNote(hal[i], 3.2, hal.length > 1 && pendekkan(judul, '500 8.5px ' + ISI, 360) + '  ·  Halaman ' + (i + 1) + ' dari ' + hal.length), SURAT, judul, lapis);
+    const blob = await tulisPdf(hal.length, (i) => gambarNote(hal[i], 3.2, { K0: SURAT, n, i, kaki: hal.length > 1 && pendekkan(judul, '500 8.5px ' + ISI, 360) + '  ·  Halaman ' + (i + 1) + ' dari ' + hal.length }), SURAT, judul, lapis);
     return { blob, halaman: hal.length };
   };
-  X.note = async function (id) {
-    const n = D.note(id); if (!n) return;
-    try { const r = await X.buatNote(n), nama = namaAman(D.namaNote(n)) + '.pdf'; LK.unduh(nama, r.blob, 'application/pdf'); K.kabar(nama + ' diunduh.'); }
-    catch (e) { console.error(e); K.kabar('Gagal membuat PDF: ' + e.message, { lama: 7000 }); }
+  /* Satu gambar setinggi isinya. Kanvas di HP dibatasi sekitar 16 juta titik, jadi catatan yang sangat panjang diarahkan ke PDF. */
+  X.buatNotePng = async function (n) {
+    await muatHuruf(); const hal = susunNote(n, KARTU), K0 = Object.assign({}, KARTU, { h: Math.max(260, Math.ceil(hal.tinggi + KARTU.bawah)) }), skala = Math.min(3, 15000 / K0.h, Math.sqrt(15e6 / (K0.w * K0.h)));
+    if (skala < 1.25) return null;
+    const c = gambarNote(hal[0], skala, { K0, n, i: 0 }), blob = await new Promise((r) => c.toBlob(r, 'image/png')), hasil = { blob, w: c.width, h: c.height }; c.width = c.height = 0; return hasil;
+  };
+  X.note = async function (id, jenis) {
+    const n = D.note(id), png = jenis === 'png'; if (!n) return;
+    try {
+      const r = await (png ? X.buatNotePng(n) : X.buatNote(n)), nama = namaAman(D.namaNote(n)) + (png ? '.png' : '.pdf');
+      if (!r) { K.kabar('Catatan ini terlalu panjang untuk satu gambar. Unduh sebagai PDF.', { label: 'Unduh PDF', aksi: () => X.note(id, 'pdf'), lama: 9000 }); return; }
+      LK.unduh(nama, r.blob, r.blob.type); K.kabar(nama + ' diunduh.');
+    } catch (e) { console.error(e); K.kabar('Gagal membuat ' + (png ? 'gambar' : 'PDF') + ': ' + e.message, { lama: 7000 }); }
   };
   const namaAman = (s) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'LangkahKecil';
 

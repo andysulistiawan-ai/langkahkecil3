@@ -94,7 +94,10 @@
     naikTingkat: 'M4 5h16M12 10h8M12 14h8M4 19h16M7.6 9.3L4 12l3.6 2.7',
     nomor: 'M10 6h10M10 12h10M10 18h10M3.8 4.6L5.4 3.8V9M3.6 15.2c.4-1.3 3-1.3 3 .3 0 1.2-3 2.3-3 4h3.2',
     bagikan: 'M12 14.5V3.5M8 7l4-3.5L16 7M8 10.5H5.5v10h13v-10H16',
-    hp: 'M7 3h10v18H7zM11 18h2'
+    hp: 'M7 3h10v18H7zM11 18h2',
+    cat: 'M12 3.6s5.8 6 5.8 10.3a5.8 5.8 0 0 1-11.6 0C6.2 9.6 12 3.6 12 3.6zM9.2 14.2a2.9 2.9 0 0 0 2.6 2.7',
+    kembali: 'M10.5 5.5L4 12l6.5 6.5M4 12h16',
+    gambar: 'M4 5h16v14H4zM4 16l4.8-4.8 4 4 2.4-2.4L20 17M15.6 8.6v.01'
   };
   LK.ikon = function (nama, ukuran) {
     const s = LK.svg('svg', { viewBox: '0 0 24 24', width: ukuran || 18, height: ukuran || 18, class: 'ikon' + (nama === 'titik' ? ' tebal' : ''), 'aria-hidden': 'true' });

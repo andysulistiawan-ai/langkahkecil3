@@ -79,13 +79,22 @@
       ['b', null, 'Warga sekitar', '#f3ae3d'], ['b1', 'b', 'Selebaran ke kantor terdekat'], ['b2', 'b', 'Kupon untuk tetangga'],
       ['c', null, 'Hari pembukaan', '#f3ae3d'], ['c1', 'c', '50 cangkir kopi gratis', '#b9e492'], ['c2', 'c', 'Musik akustik sore hari']
     ].forEach(([id, induk, teks, warna, link], i) => S.ide.push({ id: 'promo-' + id, mindmap: 'promo', induk: induk && 'promo-' + induk, teks, warna: warna || LK.data.WARNA_IDE, link: link || null, urut: i + 1 }));
-    S.note.push({ id: 'rapat', judul: 'Rapat persiapan pembukaan', dibuat: Date.now(), isi: [
+    S.papan.push({ id: 'pembukaan', nama: 'Persiapan pembukaan', tema: 'gabus', dibuat: Date.now() }, { id: 'ide-konten', nama: 'Ide konten', tema: 'biru', dibuat: Date.now() });
+    const catat = (papan, id, warna, judul, isi) => S.note.push({ id, papan, warna, judul, dibuat: Date.now(), isi: isi.map(([j, t], i) => ({ id: 'baris' + (i + 1), j, t })) });
+    catat('pembukaan', 'rapat', '#ffe066', 'Rapat persiapan pembukaan', [
       ['p', ['Hadir: ', ['Sinta, Dimas, Laras', 1]]], ['h', 'Keputusan'],
       ['ul', ['Pembukaan ', ['hari Sabtu pukul 10.00', 16]]], ['ul1', 'Pintu dibuka 30 menit lebih awal'], ['ul1', 'Tamu undangan masuk lewat pintu samping'], ['ul', ['50 cangkir pertama gratis, ', ['satu orang satu cangkir', 4]]], ['ul', [['Balon di pintu masuk', 8], ' diganti tanaman hias']],
       ['h', 'Yang harus beres'], ['cx', 'Dimas menghubungi vendor papan nama'], ['cl', 'Laras menyiapkan menu cetak'], ['cl', ['Sinta mengirim undangan ', ['paling lambat Kamis', 2]]],
       ['h', 'Urutan acara'], ['ol', 'Sambutan singkat'], ['ol', 'Potong pita'], ['ol', 'Kopi gratis dibagikan'], ['p', ''],
       ['p', 'Denah ruangan: https://example.com/denah-kedai']
-    ].map(([j, t], i) => ({ id: 'baris' + (i + 1), j, t })) });
+    ]);
+    catat('pembukaan', 'belanja', '#9acdff', 'Belanja minggu ini', [['cx', 'Biji kopi arabika 5 kg'], ['cx', 'Gelas kertas 500 buah'], ['cl', 'Sirup vanila dan karamel'], ['cl', 'Tisu dan sedotan'], ['cl', 'Celemek barista']]);
+    catat('pembukaan', 'pemasok', '#b9e492', 'Kontak pemasok', [['ul', [['Biji kopi', 1], ': Raka, kirim tiap Senin']], ['ul', [['Papan nama', 1], ': jadi dalam 5 hari kerja']], ['ul', [['Tanaman hias', 1], ': antar hari Jumat']]]);
+    catat('pembukaan', 'shift', '#d0b8ff', 'Aturan shift', [['p', 'Pagi mulai 07.00, sore mulai 14.00'], ['p', [['Tukar shift paling lambat sehari sebelumnya.', 16]]]]);
+    catat('pembukaan', 'promo-hari', '#ffabd2', 'Promo hari pertama', [['ol', '50 cangkir pertama gratis'], ['ol', 'Diskon 20% untuk yang datang berdua'], ['ol', 'Kartu cap: beli 9 gratis 1']]);
+    catat('ide-konten', 'k-foto', '#ffbb70', 'Foto sebelum dan sesudah renovasi', [['p', 'Ambil dari sudut yang sama dengan foto bulan lalu.']]);
+    catat('ide-konten', 'k-video', '#86e0d2', 'Video cara menyeduh', [['cl', 'Tulis naskah 30 detik'], ['cl', 'Rekam pagi hari, cahaya dari jendela'], ['cx', 'Pinjam tripod']]);
+    catat('ide-konten', 'k-kisah', '#ffa197', 'Kisah di balik nama kedai', [['p', 'Satu cerita pendek untuk hari pembukaan.']]);
     return S;
   };
 })();

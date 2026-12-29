@@ -237,7 +237,7 @@
 
   /* ---------- Tindakan ---------- */
   M.baru = function () {
-    const id = D.ubah((S) => D.tambahMindmap(S, 'Mind map baru')); if (!id) return;
+    const id = D.ubah((S) => D.tambahMindmap(S, 'Mind Map Baru')); if (!id) return;
     LK.app.buka('m:' + id); LK.app.gambarSekarang(); M.ubahNama();
   };
   M.ubahNama = () => { if (kini) mulaiKetik(kini); };

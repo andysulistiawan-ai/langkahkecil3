@@ -12,6 +12,11 @@
 
   D.WARNA_IDE = '#fdefd8'; /* warna kotak mind map yang baru dibuat */
 
+  /* Papan catatan: paling banyak delapan sticky note per papan, supaya tetap rapi. */
+  D.MAKS_NOTE = 8;
+  D.TEMA = { gabus: 'Gabus kayu', biru: 'Putih bingkai biru' };
+  D.WARNA_NOTE = [['#ffe066', 'Kuning'], ['#ffbb70', 'Oranye'], ['#ffa197', 'Koral'], ['#ffabd2', 'Pink'], ['#d0b8ff', 'Ungu'], ['#9acdff', 'Biru'], ['#86e0d2', 'Toska'], ['#b9e492', 'Hijau'], ['#d3dae0', 'Abu-abu']];
+
   const kertasBawaan = () => [
     ['kuning', '#ffe066', 'Kuning'], ['oranye', '#ffbb70', 'Oranye'], ['koral', '#ffa197', 'Koral'],
     ['pink', '#ffabd2', 'Pink'], ['ungu', '#d0b8ff', 'Ungu'], ['biru', '#9acdff', 'Biru'],
@@ -40,6 +45,7 @@
     tampilan: [],
     mindmap: [],
     ide: [],
+    papan: [],
     note: []
   });
 
@@ -67,6 +73,19 @@
     const n = [0, 0, 0];
     return isi.map((b) => { const j = D.jenis(b.j), d = D.dalam(b.j); n.fill(0, j === 'ol' ? d + 1 : d); return j === 'ol' ? [String, abjad, romawi][d](++n[d]) + '.' : ''; });
   };
+
+  /* Catatan tanpa papan (dibuat sebelum ada papan, atau papannya baru saja dihapus orang lain) ditempel ke “Catatan Lama”,
+     delapan per papan. Id papannya tetap, jadi dua perangkat yang memindahkannya bersamaan menghasilkan papan yang sama. */
+  function tempelkan(papan, note) {
+    const isi = new Map(papan.map((p) => [p.id, 0])), lepas = [];
+    note.forEach((n) => { if (isi.has(n.papan)) isi.set(n.papan, isi.get(n.papan) + 1); else lepas.push(n); });
+    let k = 1;
+    lepas.forEach((n) => {
+      while ((isi.get('lama-' + k) || 0) >= D.MAKS_NOTE) k++;
+      const id = 'lama-' + k; if (!isi.has(id)) { papan.push({ id, nama: 'Catatan Lama' + (k > 1 ? ' ' + k : ''), tema: 'gabus', dibuat: n.dibuat }); isi.set(id, 0); }
+      n.papan = id; isi.set(id, isi.get(id) + 1);
+    });
+  }
 
   /* ---------- Merapikan data yang dimuat ----------
      Dipakai untuk data lama dan berkas cadangan: isian yang tidak dikenal
@@ -143,11 +162,13 @@
       for (let y = x; y && !aman.has(y.id); y = perIde.get(y.induk)) { if (jejak.has(y.id)) { y.induk = null; break; } jejak.add(y.id); }
       jejak.forEach((i) => aman.add(i));
     });
+    const papan = daftar(m.papan).filter(unik()).map((x) => ({ id: x.id, nama: teks(x.nama).replace(/\s+/g, ' ').trim().slice(0, 120) || 'Papan catatan', tema: D.TEMA[x.tema] ? x.tema : 'gabus', dibuat: +x.dibuat || Date.now() }));
     const note = daftar(m.note).filter(unik()).map((x) => ({
-      id: x.id, judul: teks(x.judul).replace(/\s+/g, ' ').trim().slice(0, 200), dibuat: +x.dibuat || Date.now(),
+      id: x.id, papan: teks(x.papan), warna: warna(x.warna, D.WARNA_NOTE[0][0]), judul: teks(x.judul).replace(/\s+/g, ' ').trim().slice(0, 200), dibuat: +x.dibuat || Date.now(),
       isi: daftar(x.isi).filter(unik()).map((p) => ({ id: p.id, j: D.JENIS_BLOK.includes(p.j) ? p.j : 'p', t: D.padat(D.potong(p.t)) }))
     }));
-    return { versi: 1, contoh: !!m.contoh, proyek, status, kelompok, kertas, task, tampilan, mindmap, ide, note };
+    tempelkan(papan, note);
+    return { versi: 1, contoh: !!m.contoh, proyek, status, kelompok, kertas, task, tampilan, mindmap, ide, papan, note };
   };
 
   /* ---------- Muat dan simpan ---------- */
@@ -198,9 +219,14 @@
   D.muatPeta = function (baru) {
     const lama = peta;
     D.S = D.rapikan(B.rakit(baru)); peta = B.pecah(D.S, baru); indeks();
+    tambalan = B.beda(baru, peta).filter((u) => (u.j === 'papan' ? u.b : u.j === 'note' && !u.b && !u.h && u.d.papan)).map((u) => (u.b ? u : { j: u.j, i: u.i, d: { papan: u.d.papan, warna: u.d.warna || peta.get('note/' + u.i).warna } }));
     const ubahan = B.beda(lama, peta);
     if (ubahan.length) siar({ asal: 'tim', ubahan });
   };
+
+  /* Penempatan catatan lama ke papan yang belum tercatat di database. Dikirim sekali oleh tim.js, di luar riwayat urungkan. */
+  let tambalan = [];
+  D.ambilTambalan = () => { const t = tambalan.filter((u) => peta.has(u.j + '/' + u.i)); tambalan = []; return { ubahan: t, peta }; };
 
   /* ---------- Ubah, urungkan, ulangi ----------
      Riwayat urungkan menyimpan ubahan kebalikannya saja, bukan seluruh data,
@@ -258,7 +284,8 @@
   let ix = {};
   function indeks() {
     const S = D.S;
-    ix = { task: new Map(S.task.map((t) => [t.id, t])), proyek: new Map(S.proyek.map((p) => [p.id, p])), status: new Map(S.status.map((s) => [s.id, s])), kertas: new Map(S.kertas.map((k) => [k.id, k])), kelompok: new Map(S.kelompok.map((k) => [k.id, k])), label: new Map(), pohon: new Map(), turunan: new Map(), mindmap: new Map(S.mindmap.map((x) => [x.id, x])), ide: new Map(S.ide.map((x) => [x.id, x])), cabang: new Map(), note: new Map(S.note.map((x) => [x.id, x])) };
+    ix = { task: new Map(S.task.map((t) => [t.id, t])), proyek: new Map(S.proyek.map((p) => [p.id, p])), status: new Map(S.status.map((s) => [s.id, s])), kertas: new Map(S.kertas.map((k) => [k.id, k])), kelompok: new Map(S.kelompok.map((k) => [k.id, k])), label: new Map(), pohon: new Map(), turunan: new Map(), mindmap: new Map(S.mindmap.map((x) => [x.id, x])), ide: new Map(S.ide.map((x) => [x.id, x])), cabang: new Map(), papan: new Map(S.papan.map((x) => [x.id, x])), note: new Map(S.note.map((x) => [x.id, x])), notePapan: new Map() };
+    S.note.forEach((x) => { if (!ix.notePapan.has(x.papan)) ix.notePapan.set(x.papan, []); ix.notePapan.get(x.papan).push(x); });
     S.ide.forEach((x) => { const i = x.induk || x.mindmap; if (!ix.cabang.has(i)) ix.cabang.set(i, []); ix.cabang.get(i).push(x); });
     ix.cabang.forEach((c) => c.sort((a, b) => a.urut - b.urut || (a.id < b.id ? -1 : 1)));
     S.kelompok.forEach((k) => {
@@ -516,13 +543,37 @@
   D.hapusIde = (S, id) => { const buang = new Set(D.turunanIde(id).concat(id)); S.ide = S.ide.filter((x) => !buang.has(x.id)); };
 
   /* ---------- Notes ----------
+     Satu papan berisi paling banyak delapan catatan (sticky note). Urutannya sama dengan urutan di S.note.
      Isi catatan = daftar paragraf {id, j: jenis, t: teks}. t berupa teks biasa, atau daftar potongan [teks, gaya]
      bila ada yang tebal (1), miring (2), bergaris bawah (4), atau dicoret (8). Tidak pernah berupa HTML. */
   D.note = (id) => ix.note.get(id);
-  D.diNote = () => (D.ui.lokasi.startsWith('n:') ? D.note(D.ui.lokasi.slice(2)) || null : null);
+  D.papan = (id) => ix.papan.get(id);
+  D.notePapan = (id) => ix.notePapan.get(id) || [];
+  D.diPapan = () => (D.ui.lokasi.startsWith('n:') ? D.papan(D.ui.lokasi.slice(2)) || null : null);
   D.namaNote = (n) => { if (n.judul) return n.judul; for (const b of n.isi) { const t = D.teksBlok(b.t).trim(); if (t) return t.replace(/\s+/g, ' ').slice(0, 80); } return 'Tanpa judul'; };
-  D.tambahNote = (S) => { const n = { id: LK.id(), judul: '', dibuat: Date.now(), isi: [] }; S.note.push(n); return n.id; };
+  /* Yang tampil di sticky note: judul, beberapa baris pertama, dan hitungan checklist. */
+  D.ringkasNote = function (n) {
+    const baris = n.isi.map((b) => ({ j: D.jenis(b.j), t: D.teksBlok(b.t).replace(/\s+/g, ' ').trim() })).filter((b) => b.t), judul = n.judul || (baris.length ? baris.shift().t : '');
+    const cek = n.isi.filter((b) => /^c/.test(b.j) && D.teksBlok(b.t).trim());
+    return { judul, isi: baris.slice(0, 6).map((b) => (b.j === 'ul' ? '• ' : '') + b.t).join('\n').slice(0, 260), beres: cek.filter((b) => D.jenis(b.j) === 'cx').length, total: cek.length };
+  };
+  D.tambahPapan = function (S) {
+    const p = { id: LK.id(), nama: 'Papan Catatan Baru', tema: 'gabus', dibuat: Date.now() };
+    S.papan.push(p); D.tambahNote(S, p.id); return p.id;
+  };
+  D.hapusPapan = (S, id) => { S.papan = S.papan.filter((x) => x.id !== id); S.note = S.note.filter((x) => x.papan !== id); };
+  /* Warnanya: yang belum dipakai di papan itu, mulai dari kuning. null bila papannya sudah penuh. */
+  D.tambahNote = function (S, papan) {
+    const ada = S.note.filter((x) => x.papan === papan); if (ada.length >= D.MAKS_NOTE) return null;
+    const w = D.WARNA_NOTE.find(([k]) => !ada.some((x) => x.warna === k)) || D.WARNA_NOTE[0];
+    const n = { id: LK.id(), papan, warna: w[0], judul: '', dibuat: Date.now(), isi: [] }; S.note.push(n); return n.id;
+  };
   D.hapusNote = (S, id) => { S.note = S.note.filter((x) => x.id !== id); };
+  /* ids: urutan baru di satu papan. Catatan di papan lain tidak bergeser. */
+  D.urutkanNote = function (S, papan, ids) {
+    const milik = S.note.filter((x) => x.papan === papan), ke = (x) => { const i = ids.indexOf(x.id); return i < 0 ? ids.length : i; }, baru = milik.slice().sort((a, b) => ke(a) - ke(b)); let i = 0;
+    S.note = S.note.map((x) => (x.papan === papan ? baru[i++] : x));
+  };
 
   /* ---------- Ekspor tabel ---------- */
   D.csv = function (daftar) {

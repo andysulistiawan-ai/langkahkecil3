@@ -37,7 +37,10 @@
     if (LK.sedangSeret) { tunda = true; return; }
     if (!D.S || document.body.classList.contains('luar')) return;
     const l = D.ui.lokasi;
-    if (l !== 'semua' && l !== 'pengaturan' && !D.diMindmap() && !D.diNote() && (!D.proyek(l) || D.proyek(l).arsip)) { D.ui.lokasi = 'semua'; if (l.startsWith('n:') && LK.note.terbuka()) K.kabar('Catatan ini baru saja dihapus.'); }
+    if (l !== 'semua' && l !== 'pengaturan' && !D.diMindmap() && !D.diPapan() && (!D.proyek(l) || D.proyek(l).arsip)) {
+      const n = l.startsWith('n:') && D.note(l.slice(2)); /* alamat dari versi sebelum ada papan: buka papannya */
+      D.ui.lokasi = n ? 'n:' + n.papan : 'semua'; if (l.startsWith('n:') && !n && !el('note').hidden) K.kabar('Papan catatan ini baru saja dihapus.');
+    }
     denganFokus(() => { sisi(); utama(); });
   }
 
@@ -56,7 +59,7 @@
         tombol('Tampilkan panel', 'panel', false, { 'aria-expanded': 'false', data: { fokus: 'sisi-lipat' }, onClick: () => A.ciutkan(false) }), h('hr'),
         menu('Project', 'kanban', l === 'semua' || !!D.proyek(l), [{ label: 'Semua project', ikon: 'lapis', pilih: l === 'semua', aksi: buka('semua') }].concat(D.proyekAktif().map((p) => ({ label: p.nama, awal: h('i.kertas-mini', { style: { background: p.warna } }), pilih: l === p.id, aksi: buka(p.id) }))), { label: 'Project baru', ikon: 'tambah', aksi: () => K.dialogProyek(null, A.buka) }),
         menu('Mind Map', 'mindmap', !!D.diMindmap(), D.S.mindmap.map((m) => ({ label: m.nama, pilih: l === 'm:' + m.id, aksi: buka('m:' + m.id) })), { label: 'Mind map baru', ikon: 'tambah', aksi: LK.mindmap.baru }),
-        menu('Notes', 'note', !!D.diNote(), D.S.note.map((n) => ({ label: D.namaNote(n), pilih: l === 'n:' + n.id, aksi: buka('n:' + n.id) })), { label: 'Catatan baru', ikon: 'tambah', aksi: LK.note.baru })),
+        menu('Notes', 'note', !!D.diPapan(), D.S.papan.map((p) => ({ label: p.nama, pilih: l === 'n:' + p.id, aksi: buka('n:' + p.id) })), { label: 'Papan catatan baru', ikon: 'tambah', aksi: LK.note.baru })),
       h('div.sisi-bawah', null,
         D.boleh() && h('div.sisi-urung', null, [['Urungkan', 'urung', D.bisaUrung(), D.urung], ['Ulangi', 'ulang', D.bisaUlang(), D.ulang]].map(([nama, ik, bisa, aksi]) => tombol(nama, ik, false, { disabled: !bisa, data: { fokus: 'sisi-' + ik }, onClick: () => aksi() }))),
         tombol('Pengaturan', 'gerigi', l === 'pengaturan', { data: { fokus: 'sisi-pengaturan' }, onClick: buka('pengaturan') }), D.adaTim() && N.sisi()));
@@ -73,7 +76,7 @@
       h('nav', { 'aria-label': 'Project, mind map, dan notes' },
         bagian('Project', 'kanban', 'Project baru', () => K.dialogProyek(null, A.buka), [baris('semua', 'Semua project', ikon('lapis', 15), buka(D.taskLokasi('semua')))].concat(aktif.map((p) => baris(p.id, p.nama, h('i.kertas-mini', { style: { background: p.warna } }), buka(D.S.task.filter((t) => t.proyek === p.id))))), ''),
         bagian('Mind Map', 'mindmap', 'Mind map baru', LK.mindmap.baru, D.S.mindmap.map((m) => baris('m:' + m.id, m.nama)), 'Belum ada mind map.'),
-        bagian('Notes', 'note', 'Catatan baru', LK.note.baru, D.S.note.map((n) => baris('n:' + n.id, D.namaNote(n))), 'Belum ada catatan.')),
+        bagian('Notes', 'note', 'Papan catatan baru', LK.note.baru, D.S.papan.map((p) => baris('n:' + p.id, p.nama, null, D.notePapan(p.id).length)), 'Belum ada papan catatan.')),
       h('div.sisi-bawah', null,
         D.boleh() && h('div.sisi-urung', null, [['Urungkan', 'urung', D.bisaUrung(), D.urung], ['Ulangi', 'ulang', D.bisaUlang(), D.ulang]].map(([nama, ik, bisa, aksi]) => h('button.sisi-isi', { type: 'button', disabled: !bisa, data: { fokus: 'sisi-' + ik }, onClick: () => aksi() }, ikon(ik, 18), h('span', null, nama)))),
         N.modeContoh ? h('div.info-contoh', null, h('p', null, 'Ini data contoh. Perubahannya hanya tersimpan di browser ini.'), h('a.tombol.kecil', { href: location.pathname }, 'Masuk ke ruang tim'))
@@ -85,12 +88,12 @@
   function mulaiKosong() { D.ui.per = {}; D.ui.lokasi = 'semua'; LK.editor.tutup(); D.ganti(D.kosong()); K.kabarUrung('Data contoh dihapus.'); }
 
   function utama() {
-    const atur = D.ui.lokasi === 'pengaturan', m = D.diMindmap(), n = D.diNote();
+    const atur = D.ui.lokasi === 'pengaturan', m = D.diMindmap(), n = D.diPapan();
     if (!m) LK.mindmap.tutup(); if (!n) LK.note.tutup();
     el('bilah').hidden = el('ringkas').hidden = el('papan').hidden = atur || !!m || !!n; el('atur').hidden = !atur; el('mindmap').hidden = !m; el('note').hidden = !n;
-    el('kepala').classList.toggle('ramping', !!m || !!n);
+    el('kepala').classList.toggle('ramping', !!m || !!n); el('kepala').classList.toggle('kepala-papan', !!n); if (!n) namai = null;
     if (m) { kepalaMindmap(m); LK.mindmap.gambar(); return; }
-    if (n) { LK.note.gambar(); kepalaNote(n); return; }
+    if (n) { kepalaPapan(n); LK.note.gambar(); return; }
     kepala();
     if (atur) { const g = el('atur'), isi = g.querySelector('.atur-isi'), y = isi ? isi.scrollTop : 0, b = D.ui.bagian; g.replaceChildren(...LK.pengaturan.gambar()); if (g.dataset.bagian === b) g.querySelector('.atur-isi').scrollTop = y; g.dataset.bagian = b; const n = g.querySelector('.atur-nav'), k = n.querySelector('[aria-current]'); if (k) n.scrollLeft = k.offsetLeft - (n.clientWidth - k.offsetWidth) / 2; return; }
     const per = A.per(), semua = D.taskLokasi(D.ui.lokasi);
@@ -105,10 +108,25 @@
     o = o || { bisaUrung: D.bisaUrung, bisaUlang: D.bisaUlang, urung: D.urung, ulang: D.ulang };
     return D.boleh() && h('div.pasangan', { onMousedown: (e) => e.preventDefault() /* kursor di catatan tidak hilang */ }, [['urung', 'Urungkan', 'Ctrl+Z', o.bisaUrung(), o.urung], ['ulang', 'Ulangi', 'Ctrl+Shift+Z', o.bisaUlang(), o.ulang]].map(([id, nama, pintas, bisa, aksi]) => h('button.tombol-ikon', { type: 'button', 'aria-label': nama, title: nama + ' (' + pintas + ')', disabled: !bisa, data: { fokus: id }, onClick: () => aksi() }, ikon(id))));
   };
-  function kepalaNote(n) {
-    document.title = D.namaNote(n) + ' · LangkahKecil';
-    el('judul').replaceChildren(tombolSisi(), h('div.judul-halaman', null, h('h1', null, ikon('note', 20), h('span', null, 'Notes'))));
-    el('aksi').replaceChildren(...[tombolUrung(LK.note), h('button.tombol.kedua', { type: 'button', 'aria-label': 'Unduh PDF', title: 'Unduh catatan ini sebagai PDF', disabled: !n.isi.length && !n.judul, data: { fokus: 'unduh-note' }, onClick: () => LK.note.unduh(n.id) }, ikon('unduh', 17), h('span', null, 'PDF')), D.boleh() && h('button.tombol-ikon', { type: 'button', 'aria-label': 'Hapus catatan', title: 'Hapus catatan', data: { fokus: 'hapus-note' }, onClick: () => LK.note.hapus(n.id) }, ikon('hapus'))].filter(Boolean));
+  /* Nama papan diganti langsung di judulnya. Selama diketik, judulnya tidak digambar ulang. */
+  let namai = null;
+  A.ubahNamaPapan = () => { const p = D.diPapan(); if (!p || !D.boleh()) return; namai = p.id; A.gambarSekarang(); const i = el('nama-papan'); if (i) { i.focus(); i.select(); } };
+  function isianNama(p) {
+    const usai = (simpan) => {
+      if (namai !== p.id) return; namai = null; const nama = i.value.replace(/\s+/g, ' ').trim(), kini = D.papan(p.id);
+      if (simpan && nama && kini && nama !== kini.nama) D.ubah((S) => { S.papan.find((x) => x.id === p.id).nama = nama; }); A.gambar();
+    };
+    const i = h('input.isian.judul-isian', { id: 'nama-papan', value: p.nama, maxlength: '120', 'aria-label': 'Nama papan', autocomplete: 'off', enterkeyhint: 'done', onBlur: () => usai(true), onKeydown: (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); usai(true); } if (e.key === 'Escape') { e.stopPropagation(); usai(false); } } });
+    return i;
+  }
+  function kepalaPapan(p) {
+    const n = D.notePapan(p.id).length, tema = (t) => h('i.tema-mini', { data: { tema: t } });
+    document.title = p.nama + ' · LangkahKecil';
+    if (namai !== p.id || !el('nama-papan')) el('judul').replaceChildren(tombolSisi(), h('div.judul-halaman', null, h('h1', null, ikon('note', 20),
+      namai === p.id ? isianNama(p) : D.boleh() ? h('button.judul-ubah', { type: 'button', title: 'Ganti nama papan', data: { fokus: 'judul-papan' }, onClick: A.ubahNamaPapan }, p.nama) : h('span', null, p.nama),
+      D.boleh() && h('button.tombol-ikon.kecil', { type: 'button', 'aria-label': 'Menu papan catatan', data: { jangkar: 'papan', fokus: 'papan' }, onClick: (e) => K.menu(e.currentTarget, [{ label: 'Ganti nama', ikon: 'pensil', aksi: A.ubahNamaPapan }, '-', { label: 'Hapus papan', ikon: 'hapus', bahaya: true, aksi: () => LK.note.hapusPapan(p.id) }]) }, ikon('titik', 17))),
+      h('p', null, n + ' dari ' + D.MAKS_NOTE + ' catatan')));
+    el('aksi').replaceChildren(...[tombolUrung(), D.boleh() && h('button.tombol.tombol-tema', { type: 'button', 'aria-label': 'Tema papan: ' + D.TEMA[p.tema], title: 'Tema papan', 'aria-haspopup': 'menu', data: { jangkar: 'tema', fokus: 'tema' }, onClick: (e) => K.menu(e.currentTarget, Object.keys(D.TEMA).map((t) => ({ label: D.TEMA[t], awal: tema(t), pilih: t === p.tema, aksi: () => D.ubah((S) => { S.papan.find((x) => x.id === p.id).tema = t; }) })), { kanan: true }) }, tema(p.tema), h('span', null, 'Tema'))].filter(Boolean));
     el('cari').parentNode.hidden = true;
   }
 
@@ -191,11 +209,12 @@
       if (ketik || !D.boleh()) return;
       e.preventDefault();
       const ulang = e.shiftKey || e.key.toLowerCase() === 'y';
+      if (LK.note.terbuka()) { if (ulang) LK.note.ulang(); else LK.note.urung(); return; } /* hanya mengurungkan catatan yang sedang dibuka */
       if (!(ulang ? D.ulang() : D.urung())) K.kabar(ulang ? 'Tidak ada yang bisa diulangi.' : 'Tidak ada yang bisa diurungkan.');
       return;
     }
-    if (e.key === 'Escape') { if (K.adaPopover()) K.tutupPopover(); else if (document.body.classList.contains('sisi-buka')) document.body.classList.remove('sisi-buka'); else if (LK.editor.terbuka()) LK.editor.tutup(); else if (t.id === 'cari') t.blur(); return; }
-    if (ketik || e.ctrlKey || e.metaKey || e.altKey || D.ui.lokasi === 'pengaturan' || D.diMindmap() || D.diNote() || K.adaPopover()) return;
+    if (e.key === 'Escape') { if (K.adaPopover()) K.tutupPopover(); else if (LK.note.terbuka()) LK.note.tutup(); else if (document.body.classList.contains('sisi-buka')) document.body.classList.remove('sisi-buka'); else if (LK.editor.terbuka()) LK.editor.tutup(); else if (t.id === 'cari') t.blur(); return; }
+    if (ketik || e.ctrlKey || e.metaKey || e.altKey || D.ui.lokasi === 'pengaturan' || D.diMindmap() || D.diPapan() || K.adaPopover()) return;
     if (e.key === 'n' || e.key === 'N') { e.preventDefault(); LK.editor.baru(D.ui.lokasi === 'semua' ? {} : { proyek: D.ui.lokasi }); }
     else if (e.key === '/') { e.preventDefault(); el('cari').focus(); }
     else if (e.key === '1' || e.key === '2') { LK.gantt.urutUlang(); A.aturPer({ view: e.key === '1' ? 'kanban' : 'gantt' }); }
@@ -211,7 +230,7 @@
   /* Ganti hari saat halaman dibiarkan terbuka: hitung ulang keterlambatan. */
   let hari = T.hariIni();
   setInterval(() => { if (D.S && T.hariIni() !== hari) { hari = T.hariIni(); A.gambar(); } }, 60000);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (D.S && D.ui.lokasi !== 'pengaturan' && !D.diMindmap() && !D.diNote() && A.per().view === 'gantt') A.gambar(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (D.S && D.ui.lokasi !== 'pengaturan' && !D.diMindmap() && !D.diPapan() && A.per().view === 'gantt') A.gambar(); });
   if (N.aktif) { N.mulai(); return; }
   gambar();
   if (D.gagalSimpan) K.kabar('Browser ini memblokir penyimpanan, jadi perubahan tidak akan tersimpan.', { lama: 9000 });

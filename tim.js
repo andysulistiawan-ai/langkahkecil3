@@ -7,7 +7,7 @@
   /* Dibuka langsung dari berkas, atau memakai ?contoh: tanpa login, data di browser saja. */
   N.aktif = adaKonfigurasi && location.protocol !== 'file:' && !contoh;
   N.modeContoh = adaKonfigurasi && contoh;
-  N.PERAN = { admin: ['Super Admin', 'Semua hal, termasuk mengurus akun'], anggota: ['Anggota', 'Menambah dan mengubah project, task, mind map, dan catatan'], pelihat: ['Hanya melihat', 'Membuka semua project, mind map, dan catatan tanpa bisa mengubah'] };
+  N.PERAN = { admin: ['Super Admin', 'Semua hal, termasuk mengurus akun'], anggota: ['Anggota', 'Menambah dan mengubah project, task, mind map, dan papan catatan'], pelihat: ['Hanya melihat', 'Membuka semua project, mind map, dan catatan tanpa bisa mengubah'] };
   N.saya = null;
   N.admin = () => !!N.saya && N.saya.peran === 'admin';
 
@@ -143,6 +143,7 @@
       server: { ambil: (sejak) => rpc('ambil_isi', { p_ruang: s.ruang, p_sejak: sejak }), simpan: (ubahan) => rpc('simpan_isi', { p_ruang: s.ruang, p_ubah: ubahan }) },
       tampil: (peta) => { D.muatPeta(peta); tampilkan(); },
       info: (r, kosong) => {
+        setTimeout(() => { if (!N.saya || !D.boleh()) return; const t = D.ambilTambalan(); if (t.ubahan.length) mesin.catat(t.ubahan, t.peta); }, 0); /* sesudah isi terbaru tampil */
         const beda = ['peran', 'nama', 'nama_ruang'].filter((f) => N.saya[f] !== r[f]);
         if (beda.length) { beda.forEach((f) => { N.saya[f] = r[f]; }); tulis(localStorage, SAYA, N.saya); peran(); LK.app.gambar(); }
         if (kosong && D.boleh()) { const p = B.pecah(D.kosong()); mesin.catat(B.beda(new Map(), p), p); }
@@ -182,7 +183,9 @@
   };
 
   /* ---------- Status simpan dan menu pengguna (di sidebar) ---------- */
+  N.status = () => status;
   N.tulisStatus = function () {
+    if (LK.note) LK.note.tulisStatus();
     const s = el('sinkron'); if (!s) return;
     const n = status.menunggu;
     s.className = 'sinkron' + (status.putus ? ' putus' : n ? ' jalan' : '');

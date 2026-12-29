@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const LK = window.LK, B = (LK.baris = {});
-  const DAFTAR = ['proyek', 'status', 'kelompok', 'kertas', 'tampilan', 'mindmap', 'note']; /* urutannya disimpan di isian "no" */
+  const DAFTAR = ['proyek', 'status', 'kelompok', 'kertas', 'tampilan', 'mindmap', 'papan', 'note']; /* urutannya disimpan di isian "no" */
   const kunci = (j, i) => j + '/' + i;
   const belah = (k) => { const n = k.indexOf('/'); return [k.slice(0, n), k.slice(n + 1)]; };
   const sama = (a, b) => a === b || (a == null && b == null) || (a != null && b != null && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
