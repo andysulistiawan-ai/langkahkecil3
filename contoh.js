@@ -92,6 +92,8 @@
     catat('pembukaan', 'pemasok', '#b9e492', 'Kontak pemasok', [['ul', [['Biji kopi', 1], ': Raka, kirim tiap Senin']], ['ul', [['Papan nama', 1], ': jadi dalam 5 hari kerja']], ['ul', [['Tanaman hias', 1], ': antar hari Jumat']]]);
     catat('pembukaan', 'shift', '#d0b8ff', 'Aturan shift', [['p', 'Pagi mulai 07.00, sore mulai 14.00'], ['p', [['Tukar shift paling lambat sehari sebelumnya.', 16]]]]);
     catat('pembukaan', 'promo-hari', '#ffabd2', 'Promo hari pertama', [['ol', '50 cangkir pertama gratis'], ['ol', 'Diskon 20% untuk yang datang berdua'], ['ol', 'Kartu cap: beli 9 gratis 1']]);
+    catat('pembukaan', 'tamu', '#ffa197', 'Daftar tamu undangan', [['cx', 'Pemilik gedung dan pengelola ruko'], ['cx', 'Tetangga toko kiri dan kanan'], ['cx', 'Pelanggan tetap cabang pertama'], ['cl', 'Komunitas sepeda Minggu pagi']]);
+    catat('pembukaan', 'dekorasi', '#86e0d2', 'Dekorasi ruangan', [['p', 'Tanaman hias di pintu masuk, bukan balon.'], ['p', 'Lampu hangat di atas meja kasir'], ['p', 'Papan menu dari kayu']]);
     catat('ide-konten', 'k-foto', '#ffbb70', 'Foto sebelum dan sesudah renovasi', [['p', 'Ambil dari sudut yang sama dengan foto bulan lalu.']]);
     catat('ide-konten', 'k-video', '#86e0d2', 'Video cara menyeduh', [['cl', 'Tulis naskah 30 detik'], ['cl', 'Rekam pagi hari, cahaya dari jendela'], ['cx', 'Pinjam tripod']]);
     catat('ide-konten', 'k-kisah', '#ffa197', 'Kisah di balik nama kedai', [['p', 'Satu cerita pendek untuk hari pembukaan.']]);
