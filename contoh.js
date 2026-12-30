@@ -76,8 +76,8 @@
 
     S.mindmap.push({ id: 'promo', nama: 'Ide promosi pembukaan', dibuat: Date.now() });
     [['a', null, 'Media sosial', '#f3ae3d'], ['a1', 'a', 'Reels suasana dapur'], ['a2', 'a', 'Kuis tebak menu'], ['a3', 'a', 'Contoh gaya konten', null, 'https://example.com/gaya-konten'],
-      ['b', null, 'Warga sekitar', '#f3ae3d'], ['b1', 'b', 'Selebaran ke kantor terdekat'], ['b2', 'b', 'Kupon untuk tetangga'],
-      ['c', null, 'Hari pembukaan', '#f3ae3d'], ['c1', 'c', '50 cangkir kopi gratis', '#b9e492'], ['c2', 'c', 'Musik akustik sore hari']
+      ['b', null, 'Warga sekitar', '#f3ae3d'], ['b1', 'b', 'Selebaran ke kantor terdekat'], ['b2', 'b', 'Kupon untuk tetangga\n•\u00a0\u00a0Gratis ukuran kecil\n•\u00a0\u00a0Berlaku satu minggu'],
+      ['c', null, 'Hari pembukaan', '#f3ae3d'], ['c1', 'c', '50 cangkir kopi gratis', '#b9e492'], ['c2', 'c', 'Musik akustik sore hari'], ['c3', 'c', 'Susunan acara\n1.\u00a0\u00a0Sambutan singkat\n2.\u00a0\u00a0Potong pita\n3.\u00a0\u00a0Kopi gratis dibagikan']
     ].forEach(([id, induk, teks, warna, link], i) => S.ide.push({ id: 'promo-' + id, mindmap: 'promo', induk: induk && 'promo-' + induk, teks, warna: warna || LK.data.WARNA_IDE, link: link || null, urut: i + 1 }));
     S.papan.push({ id: 'pembukaan', nama: 'Persiapan pembukaan', tema: 'gabus', dibuat: Date.now() }, { id: 'ide-konten', nama: 'Ide konten', tema: 'biru', dibuat: Date.now() });
     const catat = (papan, id, warna, judul, isi) => S.note.push({ id, papan, warna, judul, dibuat: Date.now(), isi: isi.map(([j, t], i) => ({ id: 'baris' + (i + 1), j, t })) });

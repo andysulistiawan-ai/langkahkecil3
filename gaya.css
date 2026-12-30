@@ -627,10 +627,25 @@ body.menyeret, body.menyeret * { cursor: grabbing !important; user-select: none;
 .mm-digeser, .mm-digeser * { cursor: grabbing; }
 .mm-isi { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .mm-garis { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; fill: none; stroke: #8b909a; stroke-width: 1.6; pointer-events: none; }
-.ide { position: absolute; font: 500 16px/21px var(--huruf); --k: #fdefd8; --t: #2c2e33; --g: #c7b99e; }
+/* Titik poin di Hanken Grotesk berbentuk kotak, jadi hanya huruf itu yang diambil dari huruf bawaan perangkat. */
+@font-face { font-family: 'Titik'; src: local('Arial'), local('Roboto'), local('Helvetica'), local('Segoe UI'); unicode-range: U+2022; }
+.ide { position: absolute; font: 500 16px/21px 'Titik', var(--huruf); --k: #fdefd8; --t: #2c2e33; --g: #c7b99e; }
 .ide-kotak { display: block; width: max-content; min-width: 92px; max-width: 268px; min-height: 45px; padding: 11px 16px; border: 1px solid var(--g); border-radius: 10px; background: var(--k); color: var(--t); text-align: center; cursor: pointer; }
+.ide[data-rata=kiri] :is(.ide-kotak, .ide-ketik) { text-align: left; }
+.ide[data-rata=kanan] :is(.ide-kotak, .ide-ketik) { text-align: right; }
+.ide[data-rata=penuh] :is(.ide-kotak, .ide-ketik) { text-align: justify; }
 .ide-kotak:hover { box-shadow: 0 2px 8px rgba(8, 32, 74, .16); }
 .ide-teks { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Poin dan nomor: satu blok yang ikut rata teksnya, isinya sendiri selalu lurus di kiri. */
+.ide.berdaftar { font-variant-numeric: tabular-nums; }
+.ide-baris { display: block; }
+.ide-daftar { display: block; width: fit-content; margin: 0 auto; text-align: left; }
+.ide[data-rata=kiri] .ide-daftar { margin-left: 0; }
+.ide[data-rata=kanan] .ide-daftar { margin-right: 0; }
+.ide[data-rata=penuh] .ide-daftar { width: auto; text-align: justify; }
+.ide-butir { display: flex; }
+.ide-butir > :first-child { flex: none; white-space: pre; }
+.ide-butir > :last-child { flex: 1; min-width: 0; }
 .ide-teks.kosong { opacity: .72; font-style: italic; }
 .ide.kepala { font: 600 20px/26px var(--judul); --k: #2c2e33; --t: #ffffff; --g: #2c2e33; }
 .kepala .ide-kotak { min-width: 130px; max-width: 320px; padding: 14px 26px; border-radius: 28px; }
@@ -650,23 +665,29 @@ body.menyeret, body.menyeret * { cursor: grabbing !important; user-select: none;
 .mm-persen:hover { background: rgba(8, 32, 74, .1); }
 .mm-petunjuk { position: absolute; right: 16px; bottom: 20px; display: flex; gap: 16px; font-size: 13px; color: var(--tinta-2); pointer-events: none; }
 .mm-petunjuk kbd { padding: 1px 6px; border: 1px solid var(--garis-isian); border-radius: 4px; background: var(--muka); font: 600 12px var(--huruf); color: var(--tinta); }
-.hanya-lihat .mm-petunjuk { display: none; }
-.mm-bilah { position: absolute; z-index: 5; display: flex; align-items: center; gap: 4px; width: max-content; padding: 6px; border-radius: 10px; background: #2c2e33; color: #fff; box-shadow: var(--bayang); cursor: default; }
+.mm-petunjuk.saat-ketik, .mengetik .mm-petunjuk, .hanya-lihat .mm-petunjuk { display: none; }
+.mengetik .mm-petunjuk.saat-ketik { display: flex; }
+.mm-bilah { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 4px; width: max-content; padding: 6px; border-radius: 10px; background: #2c2e33; color: #fff; box-shadow: var(--bayang); cursor: default; }
 .mm-bilah :focus-visible { outline-color: var(--langit); }
-.mm-palet { display: flex; gap: 2px; }
+.mm-palet { display: flex; justify-content: space-between; gap: 2px; }
+.mm-lajur, .mm-format { display: flex; align-items: center; }
+.mm-rata, .mm-daftar { display: flex; gap: 1px; }
 .mm-warna { display: grid; place-items: center; width: 28px; height: 32px; color: #1c1d21; }
 .mm-warna::before { content: ''; grid-area: 1 / 1; width: 21px; height: 21px; border-radius: 50%; background: var(--k); }
 .mm-warna .ikon { grid-area: 1 / 1; z-index: 1; stroke-width: 2.6; visibility: hidden; }
 .mm-warna:hover::before { box-shadow: 0 0 0 2px rgba(255, 255, 255, .55); }
 .mm-warna[aria-checked=true]::before { box-shadow: 0 0 0 2px #2c2e33, 0 0 0 4px #fff; }
 .mm-warna[aria-checked=true] .ikon { visibility: visible; }
-.mm-pisah { width: 1px; height: 22px; margin: 0 4px; background: rgba(255, 255, 255, .28); }
+.mm-pisah { width: 1px; height: 22px; margin: 0 5px; background: rgba(255, 255, 255, .28); }
 .mm-tombol { display: flex; gap: 2px; }
 .mm-aksi { display: grid; place-items: center; min-width: 34px; height: 34px; border-radius: 6px; }
 .mm-aksi:hover { background: rgba(255, 255, 255, .16); }
-.mm-aksi[aria-pressed=true] { background: rgba(80, 187, 254, .3); }
-.mm-aksi span { display: none; }
-@media (max-width: 940px), (hover: none) { .mm-petunjuk { display: none; } }
+.mm-aksi:is([aria-pressed=true], [aria-checked=true]) { background: rgba(80, 187, 254, .3); }
+.mm-barisbaru { display: none; align-items: center; gap: 7px; padding: 0 10px; font-size: 13px; font-weight: 600; }
+.mm-tombol .mm-aksi span { display: none; }
+@media (max-width: 940px), (hover: none) { .mm-petunjuk, .mengetik .mm-petunjuk.saat-ketik { display: none; } }
+/* Layar sentuh tidak punya Alt, jadi baris baru ada tombolnya. */
+@media (max-width: 720px), (hover: none) { .mengetik .mm-barisbaru { display: flex; } }
 
 /* ---------- Tawaran pasang ----------
    Di dalam aplikasi menempati baris paling bawah; di laman masuk, lamannya yang menyingkir. Jadi tidak ada yang tertutup. */
@@ -874,15 +895,23 @@ body.menyeret, body.menyeret * { cursor: grabbing !important; user-select: none;
   .pratinjau { height: auto; min-height: 120px; max-height: 250px; }
   .dialog footer { flex-wrap: wrap; }
   /* Mind map di HP: bilah kotak terpilih menempel di bawah layar, dekat jempol. */
-  .mm-bilah { left: 0 !important; top: auto !important; right: 0; bottom: 0; flex-direction: column; align-items: stretch; gap: 4px; width: auto; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; }
-  .mm-palet { justify-content: space-between; }
+  .mm-bilah { left: 0 !important; top: auto !important; right: 0; bottom: 0; width: auto; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; }
   .mm-warna { flex: 1; height: 44px; }
   .mm-warna::before { width: 26px; height: 26px; }
   .mm-pisah { display: none; }
+  .mm-lajur { flex-direction: column; align-items: stretch; gap: 4px; }
+  .mm-format, .mm-rata, .mm-daftar { flex: 1; gap: 2px; }
+  .mm-rata { flex-grow: 2; }
   .mm-tombol { gap: 4px; }
   .mm-aksi { flex: 1; gap: 2px; height: 54px; font-size: 13px; font-weight: 600; }
-  .mm-aksi span { display: block; }
-  .mm.mengetik .mm-bilah, .mm.memilih .mm-zoom { display: none; }
+  .mm-aksi.ringkas { min-width: 0; height: 44px; }
+  .mm-tombol .mm-aksi span { display: block; }
+  .mm.memilih .mm-zoom { display: none; }
+  /* Saat mengetik cukup satu baris, supaya kotaknya tetap terlihat di atas papan ketik. */
+  .mengetik .mm-bilah { padding: 4px 6px; border-radius: 12px 12px 0 0; }
+  .mengetik :is(.mm-palet, .mm-tombol) { display: none; }
+  .mengetik .mm-lajur { flex-direction: row; }
+  .mengetik .mm-barisbaru { flex: none; height: 44px; margin-left: auto; }
   .zoom-langkah { display: none; }
 }
 /* HP yang dipegang mendatar: bilah dibuat satu baris supaya papan tetap punya ruang. */

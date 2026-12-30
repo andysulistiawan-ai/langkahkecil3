@@ -10,7 +10,8 @@
   D.WARNA_LABEL = ['#0063cc', '#0f766e', '#7c3aed', '#be185d', '#c2410c', '#15803d', '#0369a1', '#a21caf', '#b45309', '#b91c1c', '#4d7c0f', '#475569'];
   D.JENIS = { belum: 'Belum mulai', jalan: 'Berjalan', selesai: 'Selesai' };
 
-  D.WARNA_IDE = '#fdefd8'; /* warna kotak mind map yang baru dibuat */
+  D.WARNA_IDE = '#fdefd8';
+  D.RATA = ['kiri', 'tengah', 'kanan', 'penuh']; /* kosong berarti bawaan: tengah, atau kiri bila kotaknya berisi poin atau nomor */ /* warna kotak mind map yang baru dibuat */
 
   /* Papan catatan: paling banyak delapan sticky note per papan, supaya tetap rapi. */
   D.MAKS_NOTE = 8;
@@ -152,7 +153,7 @@
     const adaM = new Set(mindmap.map((x) => x.id));
     const ide = daftar(m.ide).filter(unik()).filter((x) => adaM.has(x.mindmap) && !adaM.has(x.id)).map((x, i) => ({
       id: x.id, mindmap: x.mindmap, induk: typeof x.induk === 'string' ? x.induk : null, teks: teks(x.teks).slice(0, 500),
-      warna: warna(x.warna, D.WARNA_IDE), link: LK.linkSah(x.link), urut: Number.isFinite(x.urut) ? x.urut : i
+      warna: warna(x.warna, D.WARNA_IDE), rata: D.RATA.includes(x.rata) ? x.rata : null, link: LK.linkSah(x.link), urut: Number.isFinite(x.urut) ? x.urut : i
     }));
     /* Kotak yang induknya sudah dihapus orang lain menempel ke kepala utama, supaya idenya tidak hilang diam-diam. */
     const perIde = new Map(ide.map((x) => [x.id, x])), aman = new Set();
@@ -535,7 +536,7 @@
   /* induk: id kotak atau id mind map. sesudah: kotak sejajar yang mendahului; kosong berarti paling bawah. */
   D.tambahIde = function (S, mindmap, induk, sesudah) {
     const c = D.cabang(induk), i = sesudah ? c.findIndex((x) => x.id === sesudah) : c.length - 1, a = c[i], b = c[i + 1];
-    const x = { id: LK.id(), mindmap, induk: induk === mindmap ? null : induk, teks: '', warna: D.WARNA_IDE, link: null, urut: a && b ? (a.urut + b.urut) / 2 : a ? a.urut + 1 : 1 };
+    const x = { id: LK.id(), mindmap, induk: induk === mindmap ? null : induk, teks: '', warna: D.WARNA_IDE, rata: null, link: null, urut: a && b ? (a.urut + b.urut) / 2 : a ? a.urut + 1 : 1 };
     if (a && b && !(b.urut - a.urut > 1e-6)) c.concat(x).sort((p, q) => (p === x ? i + 0.5 : c.indexOf(p)) - (q === x ? i + 0.5 : c.indexOf(q))).forEach((p, n) => { p.urut = n + 1; });
     S.ide.push(x);
     return x.id;

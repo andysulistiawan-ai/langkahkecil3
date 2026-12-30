@@ -270,12 +270,19 @@
   /* ---------- Mind Map ----------
      Selalu satu halaman landscape: peta diletakkan di tengah dan dikecilkan bila perlu. Tombol + tidak ikut. */
   function susunMindmap(o, p) {
-    const hi = '500 16px ' + ISI, hk = '600 20px ' + JUDUL, m = D.mindmap(o.id), isi = new Map(), S = LK.mindmap;
+    const hi = '500 16px Titik, ' + ISI, hk = '600 20px ' + JUDUL, m = D.mindmap(o.id), isi = new Map(), S = LK.mindmap;
     const ukur = (id) => {
       const x = id === o.id ? null : D.ide(id), huruf = x ? hi : hk, tl = x ? 21 : 26, px = x ? 16 : 26, py = x ? 11 : 14, kait = x && x.link ? 24 : 0;
-      const baris = (x ? x.teks : m.nama).split('\n').flatMap((s) => bungkus(s, huruf, (x ? 268 : 320) - 2 - px * 2 - kait));
-      const w = Math.max(x ? 92 : 130, Math.ceil(Math.max(...baris.map((s) => lebarTeks(s, huruf)))) + 2 + px * 2 + kait), t = Math.max(x ? 45 : 56, baris.length * tl + py * 2 + 2);
-      isi.set(id, { x, huruf, tl, kait, baris }); return { w, h: t };
+      const maks = (x ? 268 : 320) - 2 - px * 2 - kait, baris = []; let blok = null;
+      /* Tiap baris: s teksnya, masuk = lekukan daftarnya, tanda = poin atau nomor, ujung = baris terakhir paragrafnya. Daftar yang bersambung satu blok, supaya tandanya lurus. */
+      S.bedah(x ? x.teks : m.nama).forEach((q, i, semua) => {
+        if (!q.j) blok = null;
+        else if (!blok) { blok = { w: 0, masuk: 0 }; for (let k = i; semua[k] && semua[k].j; k++) blok.masuk = Math.max(blok.masuk, lebarTeks(semua[k].tanda, huruf)); }
+        const masuk = blok ? blok.masuk : 0, pecah = bungkus(q.isi, huruf, maks - masuk);
+        pecah.forEach((s, k) => { const l = lebarTeks(s, huruf); if (blok) blok.w = Math.max(blok.w, pecah.length > 1 ? maks : l + masuk); /* seperti di layar: daftar yang turun baris memakai seluruh lebar */ baris.push({ s, w: l + masuk, masuk, blok, tanda: k ? '' : q.tanda.trim(), ujung: k === pecah.length - 1 }); });
+      });
+      const w = Math.max(x ? 92 : 130, Math.ceil(Math.max(...baris.map((b) => b.w))) + 2 + px * 2 + kait), t = Math.max(x ? 45 : 56, baris.length * tl + py * 2 + 2);
+      isi.set(id, { x, huruf, tl, px, kait, baris, rata: x ? S.rata(x) : 'tengah' }); return { w, h: t };
     };
     const g = S.susun(o.id, ukur), K0 = KERTAS[p.kertas], tepi = 24;
     let lebar = g.w + tepi * 2, tinggi = g.h + tepi * 2;
@@ -284,9 +291,14 @@
     return { lebar, tinggi, isiAkhir: tinggi - 4, kepala: [0, 0], tanpaGaris: true, gambar: (c) => {
       c.save(); c.translate(x0, y0); c.strokeStyle = '#8b909a'; c.lineWidth = 1.6; c.stroke(new Path2D(g.garis.map((x) => x.d).join('')));
       g.letak.forEach((q, id) => {
-        const n = isi.get(id), warna = n.x ? n.x.warna : S.KEPALA, tinta = n.x ? W.tinta(warna) : '#ffffff', tengah = q.x + (q.w - n.kait) / 2;
+        const n = isi.get(id), warna = n.x ? n.x.warna : S.KEPALA, tinta = n.x ? W.tinta(warna) : '#ffffff', kiri = q.x + 1 + n.px, ruang = q.w - 2 - n.px * 2 - n.kait;
         kotak(c, q.x + 0.5, q.y + 0.5, q.w - 1, q.h - 1, n.x ? 10 : 28, warna, n.x ? S.garisKotak(warna) : null);
-        n.baris.forEach((s, i) => teks(c, s, tengah, q.cy + (i - (n.baris.length - 1) / 2) * n.tl + 1, n.huruf, tinta, 'center'));
+        n.baris.forEach((b, i) => {
+          const y = q.cy + (i - (n.baris.length - 1) / 2) * n.tl + 1, sisa = ruang - (b.blok ? Math.min(ruang, b.blok.w) : b.w), x = kiri + (n.rata === 'tengah' ? sisa / 2 : n.rata === 'kanan' ? sisa : 0);
+          if (b.tanda) teks(c, b.tanda, x, y, n.huruf, tinta);
+          const kata = n.rata === 'penuh' && !b.ujung ? b.s.split(' ') : [b.s], sela = kata.length > 1 ? (ruang - b.masuk - kata.reduce((j, k) => j + lebarTeks(k, n.huruf), 0)) / (kata.length - 1) : 0; let maju = x + b.masuk;
+          kata.forEach((k) => { teks(c, k, maju, y, n.huruf, tinta); maju += lebarTeks(k, n.huruf) + sela; });
+        });
         if (n.kait) gambarIkon(c, 'kait', q.x + q.w - 28, q.cy - 8, 16, tinta);
       });
       c.restore();
@@ -476,7 +488,7 @@
   const namaAman = (s) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'LangkahKecil';
 
   const susun = (o, p, f) => ({ gantt: susunGantt, kanban: susunKanban, mindmap: susunMindmap }[o.view])(o, p, f || 1);
-  const muatHuruf = () => (document.fonts && document.fonts.load ? Promise.all(['700 28px Gabarito', '600 15px Gabarito', '500 13px "Hanken Grotesk"', '400 11px "Hanken Grotesk"', '600 13px "Hanken Grotesk"', '700 12px "Hanken Grotesk"'].map((f) => document.fonts.load(f))).catch(() => {}) : Promise.resolve());
+  const muatHuruf = () => (document.fonts && document.fonts.load ? Promise.all(['700 28px Gabarito', '600 15px Gabarito', '500 13px "Hanken Grotesk"', '400 11px "Hanken Grotesk"', '600 13px "Hanken Grotesk"', '700 12px "Hanken Grotesk"'].map((f) => document.fonts.load(f)).concat(document.fonts.load('500 16px Titik', '•'))).catch(() => {}) : Promise.resolve());
 
   /* A3 300 dpi melewati batas kanvas di HP, jadi di sana cukup 200 dpi. */
   const dpiPng = (p) => (p.kertas === 'a3' && navigator.maxTouchPoints > 1 ? 200 : DPI);
@@ -504,7 +516,7 @@
   /* ---------- Dialog ---------- */
   const JENIS = { gantt: 'Gantt', kanban: 'Kanban', mindmap: 'Mind Map' };
   let ingat = { format: 'png', kertas: 'a4', legenda: true, satu: false };
-  X.bukaMindmap = (id) => dialog({ view: 'mindmap', id }, D.mindmap(id).nama, null);
+  X.bukaMindmap = (id) => dialog({ view: 'mindmap', id }, D.mindmap(id).nama.replace(/\s+/g, ' '), null);
   X.buka = async function () {
     const o = LK.app.lingkup(); if (!o.daftar.length) { K.kabar('Tidak ada task untuk disimpan. Longgarkan filternya dulu.'); return; }
     const pr = D.proyek(o.lokasi);
